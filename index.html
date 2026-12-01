@@ -277,6 +277,16 @@
       let found = false;
       const keptWords = [];
 
+      for (let i = 0; i < words.length; i++) {
+        const w = words.at(i);
+        const cleanWord = stripPunctuation(w).toLowerCase();
+        if (wakeVariants.indexOf(cleanWord) !== -1) {
+          found = true;
+        } else {
+          keptWords.push(w);
+        }
+      }
+
 if (!found && Date.now() > awakeUntil) {
 return null;
 }
@@ -329,33 +339,33 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 return null;
 }
 async function getWeatherForCity(city) {
-const geoUrl = 'open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr';
+const geoUrl = 'open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr&format=json';
 const geoRes = await fetch(geoUrl);
+if (!geoRes.ok) throw new Error('HTTP ' + geoRes.status);
 const geoData = await geoRes.json();
 const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
 if (!loc) return null;
 const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
 const wRes = await fetch(wUrl);
+if (!wRes.ok) throw new Error('HTTP ' + wRes.status);
 const wData = await wRes.json();
 const cw = wData ? wData.current_weather : null;
 if (!cw) return null;
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
 }
 async function searchWikipediaDirect(topic) {
-const openUrl = 'wikipedia.org'
+const url = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&generator=search&gsrsearch='
 + encodeURIComponent(topic)
-+ '&limit=1&namespace=0&format=json&origin=*';
-const oRes = await fetch(openUrl);
-const oData = await oRes.json();
-const titles = Array.isArray(oData) ? oData.at(1) : null;
-const bestTitle = (Array.isArray(titles) && titles.length) ? titles.at(0) : topic;
-const summaryUrl = 'wikipedia.org' + encodeURIComponent(bestTitle);
-const sRes = await fetch(summaryUrl);
-if (!sRes.ok) return null;
-const sData = await sRes.json();
-if (!sData || !sData.extract) return null;
-const sentences = sData.extract.split('. ');
-return sentences.slice(0, 2).join('. ').trim();
++ '&gsrlimit=1&format=json&origin=*';
+const res = await fetch(url);
+if (!res.ok) throw new Error('HTTP ' + res.status);
+const data = await res.json();
+const pagesObj = (data && data.query && data.query.pages) ? data.query.pages : null;
+if (!pagesObj) return null;
+const pagesList = Object.values(pagesObj);
+const firstPage = pagesList.length ? pagesList.at(0) : null;
+if (!firstPage || !firstPage.extract) return null;
+return firstPage.extract.trim();
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -375,7 +385,6 @@ return;
 q = extracted;
 }
 awakeUntil = 0;
-const low = q.toLowerCase();
 const plain = normalizePlain(q);
 if (plain.startsWith('bonjour') || plain.startsWith('salut') || plain.startsWith('coucou') || plain.startsWith('bonsoir') || plain.includes('au revoir')) {
 triggerAnimation('wave', 2.8);
@@ -437,7 +446,6 @@ triggerAnimation('think', 2.0);
 speakFrench(calcReply, false);
 return;
 }
-// Météo (détection sans accent : meteo / quel temps)
 if (plain.includes('meteo') || plain.includes('quel temps')) {
 triggerAnimation('think', 2.2);
 let city = 'Paris';
@@ -462,7 +470,6 @@ speakFrench("Erreur r\u00e9seau m\u00e9t\u00e9o : " + (e.message || 'connexion b
 }
 return;
 }
-// Recherche Wikipédia FR en direct
 const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
