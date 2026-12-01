@@ -135,7 +135,7 @@
         opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
         voiceSelect.appendChild(opt);
       });
-      if (prev && availableVoices[prev]) {
+      if (prev && availableVoices.at(prev)) {
         voiceSelect.value = prev;
       } else {
         const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
@@ -187,7 +187,7 @@
 
         const segments = text.match(/[^.!?,;:]+[.!?,;:]*/g) || [text];
         const idx = parseInt(voiceSelect.value, 10);
-        const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
+        const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
 
         let currentIdx = 0;
         function speakNextSegment() {
@@ -198,7 +198,7 @@
             if (autoStandby) startStandbyMic();
             return;
           }
-          const raw = segments[currentIdx++];
+          const raw = segments.at(currentIdx++);
           const clean = raw.trim();
           if (!clean) { speakNextSegment(); return; }
 
@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE D'EVEIL "MIKU" + CERVEAU LOCAL
+    // 2. MOT-CLE "MIKU" + METEO OPEN-METEO + WIKIPEDIA DIRECT
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -255,41 +255,55 @@
       "La Tour Eiffel peut grandir de quinze centim\u00e8tres en \u00e9t\u00e9 \u00e0 cause de la dilatation du fer."
     ];
 
-    const knowledgeBase = {
-      "gatebox": "La Gatebox est une capsule holographique cr\u00e9\u00e9e au Japon pour permettre de vivre avec un personnage virtuel au quotidien.",
-      "paris": "Paris est la capitale de la France, c\u00e9l\u00e8bre pour la Tour Eiffel, le mus\u00e9e du Louvre et sa gastronomie.",
-      "japon": "Le Japon est un pays insulaire d'Asie de l'Est, connu pour sa technologie, ses mangas et ses traditions mill\u00e9naires.",
-      "tokyo": "Tokyo est la capitale du Japon et la plus grande m\u00e9tropole du monde avec plus de trente-sept millions d'habitants.",
-      "lune": "La Lune est l'unique satellite naturel de la Terre, situ\u00e9e \u00e0 environ trois cent quatre-vingt-quatre mille kilom\u00e8tres.",
-      "soleil": "Le Soleil est l'\u00e9toile au centre de notre syst\u00e8me solaire, compos\u00e9e principalement d'hydrog\u00e8ne et d'h\u00e9lium.",
-"einstein": "Albert Einstein \u00e9tait un physicien th\u00e9oricien c\u00e9l\u00e8bre pour sa th\u00e9orie de la relativit\u00e9 et l'\u00e9quation E = mc2.",
-"intelligence artificielle": "L'intelligence artificielle est un ensemble de technologies permettant aux machines de simuler l'intelligence humaine."
-};
-function stripPunctuation(str) {
-let out = '';
-const bad = '?!.,;:-';
-for (let i = 0; i < str.length; i++) {
-if (bad.indexOf(str[i]) === -1) out += str[i];
-}
-return out.trim();
-}
-function extractAfterWakeWord(rawText) {
-const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
-const words = rawText.trim().split(' ');
-let found = false;
-const keptWords = [];
-for (let i = 0; i < words.length; i++) {
-const cleanWord = stripPunctuation(words[i]).toLowerCase();
-if (wakeVariants.indexOf(cleanWord) !== -1) {
-found = true;
-} else {
-keptWords.push(words[i]);
-}
-}
-if (!found && Date.now() > awakeUntil) {
-return null;
-}
+    function stripPunctuation(str) {
+      let out = '';
+      const bad = '?!.,;:-';
+      for (let i = 0; i < str.length; i++) {
+        if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
+      }
+      return out.trim();
+    }
+
+    function extractAfterWakeWord(rawText) {
+      const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
+      const words = rawText.trim().split(' ');
+      let found = false;
+      const keptWords = [];
+
+      for (let i = 0; i < words.length; i++) {
+        const w = words.at(i);
+        const cleanWord = stripPunctuation(w).toLowerCase();
+        if (wakeVariants.indexOf(cleanWord) !== -1) {
+          found = true;
+        } else {
+          keptWords.push(w);
+        }
+      }
+
+      if (!found && Date.now() > awakeUntil) {
+        return null;
+      }
+
 return stripPunctuation(keptWords.join(' '));
+}
+function cleanTopic(text) {
+let s = stripPunctuation(text).toLowerCase();
+const prefixes = [
+'qui est ', "qu'est-ce que ", "qu'est ce que ", "c'est quoi ",
+'quelle est ', 'quel est ', 'quels sont ', 'quelles sont ',
+'parle-moi de ', 'parle moi de ', 'dis-moi ', 'dis moi ',
+'cherche ', 'recherche ', 'explique-moi ', 'explique moi '
+];
+for (let i = 0; i < prefixes.length; i++) {
+const p = prefixes.at(i);
+if (s.startsWith(p)) s = s.slice(p.length).trim();
+}
+const articles = ['la ', 'le ', 'les ', 'un ', 'une ', 'des ', 'du ', 'de '];
+for (let i = 0; i < articles.length; i++) {
+const a = articles.at(i);
+if (s.startsWith(a)) s = s.slice(a.length).trim();
+}
+return s || text;
 }
 function tryCalculate(low) {
 let cleaned = low
@@ -303,7 +317,8 @@ let cleaned = low
 let expr = '';
 const allowed = '0123456789+/().-';
 for (let i = 0; i < cleaned.length; i++) {
-if (allowed.indexOf(cleaned[i]) !== -1) expr += cleaned[i];
+const ch = cleaned.charAt(i);
+if (allowed.indexOf(ch) !== -1) expr += ch;
 }
 if (!expr) return null;
 if (expr.indexOf('+') === -1 && expr.indexOf('-') === -1 && expr.indexOf('') === -1 && expr.indexOf('/') === -1) {
@@ -317,7 +332,41 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-function processQuestion(rawText, fromVoice) {
+async function getWeatherForCity(city) {
+const geoUrl = 'open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr';
+const geoRes = await fetch(geoUrl);
+const geoData = await geoRes.json();
+const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
+if (!loc) return null;
+const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
+const wRes = await fetch(wUrl);
+const wData = await wRes.json();
+const cw = wData ? wData.current_weather : null;
+if (!cw) return null;
+return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
+}
+async function searchWikipediaDirect(topic) {
+const searchUrl = 'wikipedia.org'
++ encodeURIComponent(topic)
++ '&srlimit=1&format=json&origin=*';
+const sRes = await fetch(searchUrl);
+const sData = await sRes.json();
+const hits = (sData && sData.query && sData.query.search) ? sData.query.search : [];
+if (!hits.length) return null;
+const firstHit = hits.at(0);
+const title = firstHit ? firstHit.title : '';
+if (!title) return null;
+const sumUrl = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&titles='
++ encodeURIComponent(title)
++ '&format=json&origin=*';
+const sumRes = await fetch(sumUrl);
+const sumData = await sumRes.json();
+const pages = (sumData && sumData.query && sumData.query.pages) ? Object.values(sumData.query.pages) : [];
+const firstPage = pages.length ? pages.at(0) : null;
+if (!firstPage || !firstPage.extract) return null;
+return firstPage.extract.trim();
+}
+async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
 if (fromVoice) {
 const extracted = extractAfterWakeWord(q);
@@ -351,18 +400,6 @@ triggerAnimation('nod', 1.8);
 speakFrench("Avec grand plaisir ma\u00eetre !", false);
 return;
 }
-if (low.includes('quelle heure') || low === 'heure') {
-triggerAnimation('nod', 1.6);
-const now = new Date();
-speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.', false);
-return;
-}
-if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
-triggerAnimation('nod', 1.6);
-const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-speakFrench('Nous sommes le ' + dateStr + '.', false);
-return;
-}
 if (low.includes('bonne nuit') || low.includes('dors bien')) {
 triggerAnimation('wave', 2.6);
 speakFrench("Bonne nuit ma\u00eetre, faites de beaux r\u00eaves ! Je veille sur vous.", false);
@@ -375,18 +412,30 @@ return;
 }
 if (low.includes('qui es-tu') || low.includes('ton nom') || low.includes('pr\u00e9sente-toi')) {
 triggerAnimation('wave', 2.5);
-speakFrench("Je suis Miku, votre assistante holographique personnelle, toujours pr\u00eate \u00e0 discuter avec vous.", false);
+speakFrench("Je suis Miku, votre assistante holographique personnelle, toujours pr\u00eate \u00e0 r\u00e9pondre \u00e0 vos questions.", false);
+return;
+}
+if (low.includes('quelle heure') || low === 'heure') {
+triggerAnimation('nod', 1.6);
+const now = new Date();
+speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.', false);
+return;
+}
+if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
+triggerAnimation('nod', 1.6);
+const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+speakFrench('Nous sommes le ' + dateStr + '.', false);
 return;
 }
 if (low.includes('blague') || low.includes('fais-moi rire')) {
 triggerAnimation('happyJump', 2.2);
-const j = jokes[Math.floor(Math.random() * jokes.length)];
+const j = jokes.at(Math.floor(Math.random() * jokes.length));
 speakFrench(j, false);
 return;
 }
 if (low.includes('anecdote') || low.includes('savoir') || low.includes('insolite')) {
 triggerAnimation('think', 2.2);
-const f = facts[Math.floor(Math.random() * facts.length)];
+const f = facts.at(Math.floor(Math.random() * facts.length));
 speakFrench("Le saviez-vous ? " + f, false);
 return;
 }
@@ -396,26 +445,45 @@ triggerAnimation('think', 2.0);
 speakFrench(calcReply, false);
 return;
 }
-for (const key in knowledgeBase) {
-if (low.includes(key)) {
-triggerAnimation('nod', 1.8);
-speakFrench(knowledgeBase[key], false);
+if (low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
+triggerAnimation('think', 2.2);
+let city = 'Paris';
+const parts = stripPunctuation(low).split(' ');
+const idxA = parts.lastIndexOf('\u00e0');
+const idxA2 = parts.lastIndexOf('a');
+const idxSur = parts.lastIndexOf('sur');
+const cut = Math.max(idxA, idxA2, idxSur);
+if (cut >= 0 && cut < parts.length - 1) {
+city = parts.slice(cut + 1).join(' ');
+}
+statusEl.textContent = 'M\u00e9t\u00e9o pour ' + city + '...';
+try {
+const wReply = await getWeatherForCity(city);
+if (wReply) {
+speakFrench(wReply, false);
 return;
 }
+} catch (e) {}
 }
-triggerAnimation('nod', 1.5);
-const defaults = [
-"C'est tr\u00e8s int\u00e9ressant ma\u00eetre ! Dites-m'en plus.",
-"Je vous \u00e9coute attentivement depuis ma capsule.",
-"Vous avez dit : " + q + ". Que souhaitez-vous faire ensuite ?"
-];
-speakFrench(defaults[Math.floor(Math.random() * defaults.length)], false);
+const topic = cleanTopic(q);
+triggerAnimation('think', 2.2);
+statusEl.textContent = 'Recherche : ' + topic + '...';
+try {
+const wikiReply = await searchWikipediaDirect(topic);
+if (wikiReply) {
+speakFrench(wikiReply, false);
+} else {
+speakFrench("D\u00e9sol\u00e9e ma\u00eetre, je n'ai pas trouv\u00e9 d'article pr\u00e9cis concernant " + topic + ".", false);
+}
+} catch (err) {
+speakFrench("Je n'arrive pas \u00e0 joindre Wikip\u00e9dia pour le moment.", false);
+}
 }
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ma\u00eetre ! Dites simplement Miku pour me poser une question.", false);
+speakFrench("Bonjour ma\u00eetre ! Dites simplement Miku suivi de votre question sur la m\u00e9t\u00e9o, l'heure ou un sujet encyclop\u00e9dique.", false);
 });
 document.getElementById('btnSay').addEventListener('click', () => {
 const txt = sayInput.value.trim();
@@ -446,8 +514,9 @@ statusEl.textContent = Date.now() < awakeUntil
 };
 recognition.onresult = (e) => {
 const last = e.results.length - 1;
-const resultItem = e.results[last];
-const transcript = (resultItem && resultItem[0]) ? resultItem[0].transcript : '';
+const resultList = e.results.item(last);
+const alt = resultList ? resultList.item(0) : null;
+const transcript = alt ? alt.transcript : '';
 if (transcript) {
 processQuestion(transcript, true);
 }
@@ -529,7 +598,8 @@ scene.add(ringOuter);
 let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
 renderer.domElement.addEventListener('touchstart', (e) => {
 if (e.touches.length === 1) {
-lastX = e.touches[0].clientX;
+const t0 = e.touches.item(0);
+lastX = t0 ? t0.clientX : null;
 touchMoved = false;
 }
 if (autoStandby && !isListening && !isSpeaking) {
@@ -538,10 +608,13 @@ startStandbyMic();
 });
 renderer.domElement.addEventListener('touchmove', (e) => {
 if (e.touches.length === 1 && lastX !== null) {
-const dx = e.touches[0].clientX - lastX;
+const t0 = e.touches.item(0);
+if (t0) {
+const dx = t0.clientX - lastX;
 if (Math.abs(dx) > 4) touchMoved = true;
 userYaw += dx * 0.012;
-lastX = e.touches[0].clientX;
+lastX = t0.clientX;
+}
 }
 });
 renderer.domElement.addEventListener('touchend', () => {
@@ -556,7 +629,7 @@ document.exitFullscreen().catch(() => {});
 }
 } else {
 const tapAnims = ['wave', 'happyJump', 'nod'];
-const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
+const pick = tapAnims.at(Math.floor(Math.random() * tapAnims.length));
 triggerAnimation(pick, 2.2);
 }
 }
