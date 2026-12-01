@@ -73,14 +73,14 @@
     }
     window.addEventListener('error', (e) => {
       if (e.target && e.target.tagName === 'SCRIPT') {
-        showError('Fichier introuvable : ' + (e.target.getAttribute('src') || 'script'));
+        const src = e.target.getAttribute('src') || '';
+        if (src.indexOf('http') === -1) {
+          showError('Fichier introuvable : ' + src);
+        }
         return;
       }
       showError((e.message || 'erreur JS') + (e.lineno ? ' (ligne ' + e.lineno + ')' : ''));
     }, true);
-    window.addEventListener('unhandledrejection', (e) => {
-      showError(e.reason && e.reason.message ? e.reason.message : String(e.reason || 'promesse rejetee'));
-    });
   </script>
 
   <script src="three.min.js"></script>
@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + METEO OPEN-METEO + WIKIPEDIA DIRECT
+    // 2. MOT-CLE "MIKU" + JSONP WIKIPEDIA & METEO (SANS FETCH)
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -287,11 +287,13 @@
         }
       }
 
-if (!found && Date.now() > awakeUntil) {
-return null;
-}
-return stripPunctuation(keptWords.join(' '));
-}
+      if (!found && Date.now() > awakeUntil) {
+        return null;
+      }
+
+      return stripPunctuation(keptWords.join(' '));
+    }
+
 function cleanTopic(text) {
 let s = stripPunctuation(text).toLowerCase();
 const prefixes = [
@@ -338,36 +340,72 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-async function getWeatherForCity(city) {
-const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
-const geoUrl = 'open-meteo.com' + encodeURIComponent(safeCity) + '&count=1&language=fr';
-const geoRes = await fetch(geoUrl);
-if (!geoRes.ok) throw new Error('Geo HTTP ' + geoRes.status + ' (' + safeCity + ')');
-const geoData = await geoRes.json();
-const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
-if (!loc) return null;
-const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
-const wRes = await fetch(wUrl);
-if (!wRes.ok) throw new Error('Meteo HTTP ' + wRes.status);
-const wData = await wRes.json();
-const cw = wData ? wData.current_weather : null;
-if (!cw) return null;
-return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
+// Chargeur JSONP universel (contourne tous les blocages fetch/CORS mobile)
+function loadJsonp(url) {
+return new Promise((resolve, reject) => {
+const cbName = 'mikuCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+const script = document.createElement('script');
+const timer = setTimeout(() => {
+cleanup();
+reject(new Error('D\u00e9lai d\u00e9pass\u00e9 (pas de r\u00e9ponse du serveur)'));
+}, 7000);
+function cleanup() {
+clearTimeout(timer);
+if (script.parentNode) script.parentNode.removeChild(script);
+try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
 }
-async function searchWikipediaDirect(topic) {
+window[cbName] = (data) => {
+cleanup();
+resolve(data);
+};
+script.onerror = () => {
+cleanup();
+reject(new Error('Connexion bloqu\u00e9e par le r\u00e9seau ou le DNS du t\u00e9l\u00e9phone'));
+};
+const sep = url.indexOf('?') === -1 ? '?' : '&';
+script.src = url + sep + 'callback=' + cbName;
+document.body.appendChild(script);
+});
+}
+async function searchWikipediaJsonp(topic) {
 const safeTopic = (topic && topic.trim()) ? topic.trim() : 'France';
 const url = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&generator=search&gsrsearch='
 + encodeURIComponent(safeTopic)
-+ '&gsrlimit=1&format=json&origin=*';
-const res = await fetch(url);
-if (!res.ok) throw new Error('Wiki HTTP ' + res.status + ' (' + safeTopic + ')');
-const data = await res.json();
++ '&gsrlimit=1&format=json';
+const data = await loadJsonp(url);
 const pagesObj = (data && data.query && data.query.pages) ? data.query.pages : null;
 if (!pagesObj) return null;
 const pagesList = Object.values(pagesObj);
 const firstPage = pagesList.length ? pagesList.at(0) : null;
 if (!firstPage || !firstPage.extract) return null;
 return firstPage.extract.trim();
+}
+async function getWeatherWithFallback(city) {
+const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
+// 1. Essai Open-Meteo via fetch standard
+try {
+const geoUrl = 'open-meteo.com' + encodeURIComponent(safeCity) + '&count=1&language=fr';
+const geoRes = await fetch(geoUrl);
+if (geoRes.ok) {
+const geoData = await geoRes.json();
+const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
+if (loc) {
+const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
+const wRes = await fetch(wUrl);
+if (wRes.ok) {
+const wData = await wRes.json();
+const cw = wData ? wData.current_weather : null;
+if (cw) {
+return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
+}
+}
+}
+}
+} catch (e) {}
+// 2. Secours Wikipédia JSONP sur le climat de la ville si Open-Meteo est bloqué
+const wikiClimat = await searchWikipediaJsonp('Climat de ' + safeCity);
+if (wikiClimat) return wikiClimat;
+return null;
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -461,14 +499,14 @@ city = parts.slice(cut + 1).join(' ');
 }
 statusEl.textContent = 'M\u00e9t\u00e9o pour ' + city + '...';
 try {
-const wReply = await getWeatherForCity(city);
+const wReply = await getWeatherWithFallback(city);
 if (wReply) {
 speakFrench(wReply, false);
 } else {
-speakFrench("Je n'ai pas trouv\u00e9 la ville " + city + " pour la m\u00e9t\u00e9o.", false);
+speakFrench("Je n'ai pas trouv\u00e9 la m\u00e9t\u00e9o pour " + city + ".", false);
 }
 } catch (e) {
-speakFrench("Erreur r\u00e9seau m\u00e9t\u00e9o : " + (e.message || 'connexion bloqu\u00e9e'), false);
+speakFrench("Erreur m\u00e9t\u00e9o : " + (e.message || 'r\u00e9seau'), false);
 }
 return;
 }
@@ -476,21 +514,21 @@ const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
 try {
-const wikiReply = await searchWikipediaDirect(topic);
+const wikiReply = await searchWikipediaJsonp(topic);
 if (wikiReply) {
 speakFrench(wikiReply, false);
 } else {
 speakFrench("D\u00e9sol\u00e9e ma\u00eetre, je n'ai pas trouv\u00e9 d'article pr\u00e9cis concernant " + topic + ".", false);
 }
 } catch (err) {
-speakFrench("Erreur r\u00e9seau Wikip\u00e9dia : " + (err.message || 'connexion bloqu\u00e9e'), false);
+speakFrench("Erreur Wikip\u00e9dia : " + (err.message || 'r\u00e9seau'), false);
 }
 }
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ma\u00eetre ! Dites simplement Miku suivi de votre question sur la m\u00e9t\u00e9o, l'heure ou un sujet encyclop\u00e9dique.", false);
+speakFrench("Bonjour ma\u00eetre ! Dites simplement Miku suivi de votre question.", false);
 });
 document.getElementById('btnSay').addEventListener('click', () => {
 const txt = sayInput.value.trim();
