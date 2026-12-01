@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + FETCH SIMPLE WIKIPEDIA & OPEN-METEO
+    // 2. MOT-CLE "MIKU" + DIAGNOSTIC URL & WIKIPEDIA / METEO
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -340,17 +340,16 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-// Requete simple sans header custom (zero preflight CORS)
-async function fetchSimpleJson(url) {
+async function fetchJsonWithHost(url, label) {
 const res = await fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit' });
 const text = await res.text();
 if (!res.ok) {
-throw new Error('HTTP ' + res.status);
+throw new Error('HTTP ' + res.status + ' sur ' + label);
 }
 try {
 return JSON.parse(text);
 } catch (e) {
-throw new Error('Reponse non JSON (' + text.slice(0, 40) + ')');
+throw new Error('JSON invalide sur ' + label);
 }
 }
 async function searchWikipediaDirect(topic) {
@@ -358,7 +357,7 @@ const safeTopic = (topic && topic.trim()) ? topic.trim() : 'France';
 const url = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&generator=search&gsrsearch='
 + encodeURIComponent(safeTopic)
 + '&gsrlimit=1&format=json&origin=*';
-const data = await fetchSimpleJson(url);
+const data = await fetchJsonWithHost(url, 'fr.wikipedia.org');
 const pagesObj = (data && data.query && data.query.pages) ? data.query.pages : null;
 if (!pagesObj) return null;
 const pagesList = Object.values(pagesObj);
@@ -369,11 +368,11 @@ return firstPage.extract.trim();
 async function getWeatherForCity(city) {
 const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
 const geoUrl = 'open-meteo.com' + encodeURIComponent(safeCity) + '&count=1&language=fr&format=json';
-const geoData = await fetchSimpleJson(geoUrl);
+const geoData = await fetchJsonWithHost(geoUrl, 'open-meteo.com');
 const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
 if (!loc) return null;
 const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
-const wData = await fetchSimpleJson(wUrl);
+const wData = await fetchJsonWithHost(wUrl, 'open-meteo.com');
 const cw = wData ? wData.current_weather : null;
 if (!cw) return null;
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
