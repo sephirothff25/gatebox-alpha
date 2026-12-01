@@ -1,4 +1,3 @@
-html
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -42,8 +41,9 @@ html
     button.beam-btn { background: #005f73; border-color: #00ffff; color: #00ffff; }
     #status {
       position: fixed; bottom: 14px; left: 10px; right: 10px;
-      z-index: 50; text-align: center; font-size: 13px;
-      background: rgba(0, 18, 36, 0.85);
+      z-index: 50; text-align: center; font-size: 14px;
+      font-weight: bold;
+      background: rgba(0, 18, 36, 0.88);
       border: 1px solid #00d9ff;
       border-radius: 20px; padding: 8px;
       transition: opacity 0.3s;
@@ -59,7 +59,7 @@ html
   <div id="hud">
     <select id="voiceSelect" style="max-width:105px; font-weight:normal"></select>
     <button id="btnTest" type="button">Test</button>
-    <button id="btnBeam" type="button" class="beam-btn">Beam!</button>
+    <button id="btnBeam" type="button" class="beam-btn">1-2-3 Beam!</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
     <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:90px; font-weight:normal" />
@@ -107,6 +107,7 @@ html
     let currentAnim = null;
     let animStartTime = 0;
     let animDuration = 0;
+    let beamTimers = [];
 
     function triggerAnimation(name, durationSec) {
       currentAnim = name;
@@ -114,57 +115,11 @@ html
       animDuration = durationSec || 2.4;
     }
 
-    // Effet sonore synthetise WebAudio pour le Miku Miku Beam
-    function playBeamSound() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-
-        // 1. Montee d'energie (0 -> 1.2s)
-        const oscCharge = ctx.createOscillator();
-        const gainCharge = ctx.createGain();
-        oscCharge.type = 'sine';
-        oscCharge.frequency.setValueAtTime(180, now);
-        oscCharge.frequency.exponentialRampToValueAtTime(1100, now + 1.2);
-        gainCharge.gain.setValueAtTime(0.01, now);
-        gainCharge.gain.linearRampToValueAtTime(0.18, now + 1.15);
-        gainCharge.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
-        oscCharge.connect(gainCharge);
-        gainCharge.connect(ctx.destination);
-        oscCharge.start(now);
-        oscCharge.stop(now + 1.25);
-
-        // 2. Tir du rayon (1.2s -> 3.3s)
-        const oscBeam = ctx.createOscillator();
-        const oscSub = ctx.createOscillator();
-        const gainBeam = ctx.createGain();
-        oscBeam.type = 'sawtooth';
-        oscSub.type = 'triangle';
-        oscBeam.frequency.setValueAtTime(880, now + 1.2);
-        oscBeam.frequency.exponentialRampToValueAtTime(440, now + 3.3);
-        oscSub.frequency.setValueAtTime(110, now + 1.2);
-
-        gainBeam.gain.setValueAtTime(0.001, now + 1.18);
-        gainBeam.gain.linearRampToValueAtTime(0.22, now + 1.25);
-        gainBeam.gain.setValueAtTime(0.18, now + 2.9);
-        gainBeam.gain.exponentialRampToValueAtTime(0.001, now + 3.4);
-
-        oscBeam.connect(gainBeam);
-        oscSub.connect(gainBeam);
-        gainBeam.connect(ctx.destination);
-        oscBeam.start(now + 1.2);
-        oscSub.start(now + 1.2);
-        oscBeam.stop(now + 3.4);
-        oscSub.stop(now + 3.4);
-      } catch (e) {}
-    }
-
-    function launchMikuBeam() {
-      triggerAnimation('beam', 3.5);
-      playBeamSound();
-      speakFrench("Miku Miku Biiiiiiim !", false);
+    function clearBeamTimers() {
+      for (let i = 0; i < beamTimers.length; i++) {
+        clearTimeout(beamTimers.at(i));
+      }
+      beamTimers = [];
     }
 
     // =========================================================
@@ -218,6 +173,24 @@ html
         recognition = null;
       }
       isListening = false;
+    }
+
+    function sayCue(text, rate, pitch) {
+      statusEl.textContent = text;
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        const idx = parseInt(voiceSelect.value, 10);
+        const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'fr-FR';
+        u.rate = rate || 1.15;
+        u.pitch = pitch || 1.18;
+        u.volume = 1.0;
+        if (chosenVoice) u.voice = chosenVoice;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
     }
 
     function speakFrench(text, keepAwakeAfter) {
@@ -283,19 +256,93 @@ html
             clearTimeout(stopTimer);
             isSpeaking = false;
           };
-window.speechSynthesis.speak(u);
+          window.speechSynthesis.speak(u);
+        }
+
+        speakNextSegment();
+      } catch (e) {
+        clearTimeout(stopTimer);
+        isSpeaking = false;
+      }
+    }
+
+    // =========================================================
+    // 2. MUSIQUE & EFFET SONORE "1, 2, 3, READY ? MIKU MIKU BEAM!"
+    // =========================================================
+    function play123BeamAudio() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const t0 = ctx.currentTime;
+
+        function playNote(freq, start, dur, type, vol) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'triangle';
+          osc.frequency.setValueAtTime(freq, t0 + start);
+          gain.gain.setValueAtTime(0.001, t0 + start);
+          gain.gain.linearRampToValueAtTime(vol || 0.16, t0 + start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0 + start);
+osc.stop(t0 + start + dur + 0.02);
 }
-speakNextSegment();
-} catch (e) {
-clearTimeout(stopTimer);
+// Temps 1 (0.0s) : "1 !"
+playNote(523.25, 0.00, 0.35, 'square', 0.12); // Do5
+// Temps 2 (0.65s) : "2 !"
+playNote(587.33, 0.65, 0.35, 'square', 0.12); // Re5
+// Temps 3 (1.30s) : "3 !"
+playNote(659.25, 1.30, 0.35, 'square', 0.13); // Mi5
+// Temps 4 (1.95s) : "Ready ?" (montee d'energie)
+playNote(783.99, 1.95, 0.25, 'sawtooth', 0.13); // Sol5
+playNote(987.77, 2.22, 0.35, 'sawtooth', 0.15); // Si5
+// Temps 5 (2.65s -> 5.1s) : "MIKU MIKU BIIIIIM !"
+const oscBeam = ctx.createOscillator();
+const oscHarm = ctx.createOscillator();
+const gainBeam = ctx.createGain();
+oscBeam.type = 'sawtooth';
+oscHarm.type = 'sine';
+oscBeam.frequency.setValueAtTime(1046.5, t0 + 2.65); // Do6
+oscBeam.frequency.exponentialRampToValueAtTime(523.25, t0 + 5.10);
+oscHarm.frequency.setValueAtTime(1318.5, t0 + 2.65); // Mi6
+gainBeam.gain.setValueAtTime(0.001, t0 + 2.62);
+gainBeam.gain.linearRampToValueAtTime(0.22, t0 + 2.70);
+gainBeam.gain.setValueAtTime(0.18, t0 + 4.70);
+gainBeam.gain.exponentialRampToValueAtTime(0.001, t0 + 5.15);
+oscBeam.connect(gainBeam);
+oscHarm.connect(gainBeam);
+gainBeam.connect(ctx.destination);
+oscBeam.start(t0 + 2.65);
+oscHarm.start(t0 + 2.65);
+oscBeam.stop(t0 + 5.20);
+oscHarm.stop(t0 + 5.20);
+} catch (e) {}
+}
+function launchMikuBeam() {
+clearBeamTimers();
+stopSpeechRecognition();
+isSpeaking = true;
+awakeUntil = 0;
+// Duree totale : 5.3 secondes (0->0.65: "1", 0.65->1.30: "2", 1.30->1.95: "3", 1.95->2.65: "Ready?", 2.65->5.30: "Miku Miku Beam!")
+triggerAnimation('miku123Beam', 5.3);
+play123BeamAudio();
+sayCue("Un !", 1.25, 1.15);
+beamTimers.push(setTimeout(() => sayCue("Deux !", 1.25, 1.22), 650));
+beamTimers.push(setTimeout(() => sayCue("Trois !", 1.25, 1.28), 1300));
+beamTimers.push(setTimeout(() => sayCue("Ready ?", 1.20, 1.35), 1950));
+beamTimers.push(setTimeout(() => sayCue("Miku Miku Biiiiiiim !", 1.05, 1.32), 2650));
+beamTimers.push(setTimeout(() => {
 isSpeaking = false;
-}
+if (autoStandby) startStandbyMic();
+}, 5400));
 }
 // =========================================================
-// 2. MOT-CLE "MIKU" & DIALOGUE LOCAL
+// 3. MOT-CLE "MIKU" & DIALOGUE LOCAL
 // =========================================================
 const chatReplies = [
-"Je vous \u00e9coute attentivement ! Demandez-moi l'heure, la date, un calcul ou le Miku Miku Beam.",
+"Je vous \u00e9coute attentivement ! Demandez-moi l'heure, la date, un calcul ou le 1 2 3 Miku Miku Beam.",
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
 "Je suis l\u00e0 pour vous tenir compagnie. Que souhaitez-vous faire ?"
 ];
@@ -378,7 +425,7 @@ q = extracted;
 }
 awakeUntil = 0;
 const plain = normalizePlain(q);
-if (plain.includes('beam') || plain.includes('bim') || plain.includes('rayon') || plain.includes('attaque')) {
+if (plain.includes('beam') || plain.includes('bim') || plain.includes('rayon') || plain.includes('1 2 3') || plain.includes('123') || plain.includes('un deux trois')) {
 launchMikuBeam();
 return;
 }
@@ -450,7 +497,7 @@ sayInput.value = '';
 processQuestion(txt, false);
 });
 // =========================================================
-// 3. ECOUTE CALME DU MOT-CLE "MIKU"
+// 4. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
@@ -521,7 +568,7 @@ statusEl.textContent = 'Micro coup\u00e9';
 }
 });
 // =========================================================
-// 4. SCENE 3D VRM & MIKU MIKU BEAM 3D
+// 5. SCENE 3D VRM & CHOREGRAPHIE 1-2-3 MIKU MIKU BEAM
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
@@ -553,13 +600,13 @@ new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transpare
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
 scene.add(ringOuter);
-// Objets 3D du Miku Miku Beam (sphere d'energie + coeur blanc + halo cyan + onde de choc)
+// Objets 3D du Miku Miku Beam
 const beamGroup = new THREE.Group();
 beamGroup.visible = false;
 scene.add(beamGroup);
 const chargeOrb = new THREE.Mesh(
 new THREE.SphereGeometry(0.14, 24, 24),
-new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 })
+new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.92 })
 );
 chargeOrb.position.set(0, 1.05, 0.42);
 beamGroup.add(chargeOrb);
@@ -571,15 +618,15 @@ beamCore.rotation.x = Math.PI / 2;
 beamCore.position.set(0, 1.05, 2.52);
 beamGroup.add(beamCore);
 const beamAura = new THREE.Mesh(
-new THREE.CylinderGeometry(0.15, 0.26, 4.2, 24, 1, true),
-new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+new THREE.CylinderGeometry(0.16, 0.28, 4.2, 24, 1, true),
+new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
 );
 beamAura.rotation.x = Math.PI / 2;
 beamAura.position.set(0, 1.05, 2.52);
 beamGroup.add(beamAura);
 const shockRing = new THREE.Mesh(
-new THREE.RingGeometry(0.16, 0.24, 48),
-new THREE.MeshBasicMaterial({ color: 0x7ee8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+new THREE.RingGeometry(0.16, 0.25, 48),
+new THREE.MeshBasicMaterial({ color: 0xff66cc, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
 );
 shockRing.position.set(0, 1.05, 0.46);
 beamGroup.add(shockRing);
@@ -624,19 +671,43 @@ triggerAnimation(pick, 2.2);
 lastTap = now;
 lastX = null;
 });
+function curlOneFinger(hum, side, fingerName, a1, a2, a3) {
+const sign = side === 'left' ? -1 : 1;
+const b1 = hum.getNormalizedBoneNode(side + fingerName + 'Proximal');
+const b2 = hum.getNormalizedBoneNode(side + fingerName + 'Intermediate');
+const b3 = hum.getNormalizedBoneNode(side + fingerName + 'Distal');
+if (b1) b1.rotation.z = sign * a1;
+if (b2) b2.rotation.z = sign * a2;
+if (b3) b3.rotation.z = sign * a3;
+}
 function curlFinger(hum, fingerName, a1, a2, a3) {
-const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal');
-const l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate');
-const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
-if (l1) l1.rotation.z = -a1;
-if (l2) l2.rotation.z = -a2;
-if (l3) l3.rotation.z = -a3;
-const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
-const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
-const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
-if (r1) r1.rotation.z = a1;
-if (r2) r2.rotation.z = a2;
-if (r3) r3.rotation.z = a3;
+curlOneFinger(hum, 'left', fingerName, a1, a2, a3);
+curlOneFinger(hum, 'right', fingerName, a1, a2, a3);
+}
+// Fait le signe des doigts pour le decompte 1, 2, 3 sur la main droite
+function setCountFingers(hum, count) {
+if (!hum) return;
+// Main gauche ouverte et joyeuse
+curlOneFinger(hum, 'left', 'Index', 0.12, 0.15, 0.10);
+curlOneFinger(hum, 'left', 'Middle', 0.14, 0.18, 0.12);
+curlOneFinger(hum, 'left', 'Ring', 0.18, 0.22, 0.15);
+curlOneFinger(hum, 'left', 'Little', 0.22, 0.25, 0.18);
+// Index droit toujours tendu pour 1, 2, 3
+curlOneFinger(hum, 'right', 'Index', 0.02, 0.02, 0.02);
+// Majeur droit tendu pour 2 et 3
+if (count >= 2) {
+curlOneFinger(hum, 'right', 'Middle', 0.02, 0.02, 0.02);
+} else {
+curlOneFinger(hum, 'right', 'Middle', 1.35, 1.45, 1.10);
+}
+// Annulaire droit tendu pour 3
+if (count >= 3) {
+curlOneFinger(hum, 'right', 'Ring', 0.02, 0.02, 0.02);
+} else {
+curlOneFinger(hum, 'right', 'Ring', 1.40, 1.50, 1.15);
+}
+// Auriculaire replie pendant 1, 2, 3
+curlOneFinger(hum, 'right', 'Little', 1.45, 1.55, 1.20);
 }
 function relaxAllFingers(hum) {
 curlFinger(hum, 'Index', 0.25, 0.30, 0.20);
@@ -766,22 +837,23 @@ const dt = clock.getDelta();
 const t = clock.elapsedTime;
 const nowSec = performance.now() / 1000;
 let animProgress = 0;
+let elapsedAnim = 0;
 if (currentAnim) {
-const elapsed = nowSec - animStartTime;
-if (elapsed >= animDuration) {
+elapsedAnim = nowSec - animStartTime;
+if (elapsedAnim >= animDuration) {
 currentAnim = null;
 beamGroup.visible = false;
 camera.position.set(0, 0.92, 3.62);
 applyRestPose();
 } else {
-animProgress = elapsed / animDuration;
+animProgress = elapsedAnim / animDuration;
 }
 }
 const isAwake = Date.now() < awakeUntil;
 ringInner.material.color.setHex(
-currentAnim === 'beam' ? 0x00ffff : (isAwake ? 0x00ffaa : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
+currentAnim === 'miku123Beam' ? 0x00ffff : (isAwake ? 0x00ffaa : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
 );
-const pulse = 1 + Math.sin(t * (currentAnim === 'beam' ? 18.0 : (isSpeaking ? 8.5 : 2.5))) * 0.04;
+const pulse = 1 + Math.sin(t * (currentAnim === 'miku123Beam' ? 18.0 : (isSpeaking ? 8.5 : 2.5))) * 0.04;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
 let baseY = Math.sin(t * 2.0) * 0.005;
@@ -789,6 +861,7 @@ let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
 let headY = Math.sin(t * 0.8) * 0.07;
 let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
 let extraJoy = 0;
+let mouthOpen = 0;
 if (currentAnim === 'happyJump') {
 const env = Math.sin(animProgress * Math.PI);
 baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
@@ -836,66 +909,119 @@ curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 }
 }
-// ANIMATION SPECIALE : MIKU MIKU BEAM
-if (currentAnim === 'beam') {
-beamGroup.visible = true;
+// CHOREGRAPHIE COMPLETE : 1, 2, 3, READY ? MIKU MIKU BEAM !
+if (currentAnim === 'miku123Beam') {
 beamGroup.rotation.y = currentVrm.scene.rotation.y;
-const chargePhase = animProgress < 0.35;
-const env = Math.sin(animProgress * Math.PI);
-// Les deux bras tendus vers l'avant pour concentrer et tirer le rayon
-if (bones.lUpperArm) {
-bones.lUpperArm.rotation.z = -1.14 + 0.92 * env;
-bones.lUpperArm.rotation.x = -1.15 * env;
-bones.lUpperArm.rotation.y = -0.25 * env;
+// Phase 1, 2, 3 (0.0s -> 1.95s)
+if (elapsedAnim < 1.95) {
+beamGroup.visible = false;
+const step = elapsedAnim < 0.65 ? 1 : (elapsedAnim < 1.30 ? 2 : 3);
+const localT = (elapsedAnim % 0.65) / 0.65;
+const hop = Math.sin(localT * Math.PI);
+currentVrm.scene.position.y = hop * 0.045;
+if (bones.head) {
+bones.head.rotation.z = (step === 2 ? -0.16 : 0.16) * hop;
+bones.head.rotation.x = -0.05 * hop;
 }
+if (bones.spine) {
+bones.spine.rotation.z = (step === 2 ? 0.06 : -0.06) * hop;
+}
+// Bras droit leve pres du visage pour montrer 1, 2, 3 avec les doigts
 if (bones.rUpperArm) {
-bones.rUpperArm.rotation.z = 1.14 - 0.92 * env;
-bones.rUpperArm.rotation.x = -1.15 * env;
-bones.rUpperArm.rotation.y = 0.25 * env;
-}
-if (bones.lLowerArm) {
-bones.lLowerArm.rotation.y = -0.38 + 0.25 * env;
-bones.lLowerArm.rotation.x = -0.15 * env;
+bones.rUpperArm.rotation.z = -0.15;
+bones.rUpperArm.rotation.x = -0.35;
+bones.rUpperArm.rotation.y = 0.20;
 }
 if (bones.rLowerArm) {
-bones.rLowerArm.rotation.y = 0.38 - 0.25 * env;
-bones.rLowerArm.rotation.x = -0.15 * env;
+bones.rLowerArm.rotation.y = 1.65;
+bones.rLowerArm.rotation.x = -0.25;
 }
-if (bones.spine) bones.spine.rotation.x = (chargePhase ? 0.08 : -0.10) * env;
-if (bones.head) {
-bones.head.rotation.x = (chargePhase ? 0.06 : -0.08) * env;
-bones.head.rotation.z = 0.05 * env;
+if (bones.rHand) {
+bones.rHand.rotation.x = 0.15;
+bones.rHand.rotation.y = -0.45;
+bones.rHand.rotation.z = -0.10;
 }
-if (humRef) {
-curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
+// Bras gauche sur la hanche en pose idol
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -0.75;
+bones.lUpperArm.rotation.x = 0.15;
 }
-if (chargePhase) {
-const p = animProgress / 0.35;
-const s = 0.3 + p * 1.1 + Math.sin(t * 35) * 0.12;
-chargeOrb.scale.set(s, s, s);
+if (bones.lLowerArm) {
+bones.lLowerArm.rotation.y = -1.35;
+}
+setCountFingers(humRef, step);
+extraJoy = 0.75;
+mouthOpen = hop * 0.7;
+}
+// Phase "Ready ?" (1.95s -> 2.65s) : concentration de la sphere devant la poitrine
+else if (elapsedAnim < 2.65) {
+const p = (elapsedAnim - 1.95) / 0.70;
+beamGroup.visible = true;
 beamCore.visible = false;
 beamAura.visible = false;
 shockRing.visible = false;
-} else {
-const fireP = (animProgress - 0.35) / 0.65;
-const pulseBeam = 1 + Math.sin(t * 45) * 0.18;
-chargeOrb.scale.set(1.35 * pulseBeam, 1.35 * pulseBeam, 1.35 * pulseBeam);
+const s = 0.25 + p * 1.15 + Math.sin(t * 40) * 0.12;
+chargeOrb.scale.set(s, s, s);
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -0.35;
+bones.lUpperArm.rotation.x = -0.95;
+}
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.z = 0.35;
+bones.rUpperArm.rotation.x = -0.95;
+}
+if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.55;
+if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.55;
+if (bones.spine) bones.spine.rotation.x = 0.08;
+if (humRef) {
+curlFinger(humRef, 'Index', 0.10, 0.10, 0.10);
+curlFinger(humRef, 'Middle', 0.10, 0.10, 0.10);
+curlFinger(humRef, 'Ring', 0.10, 0.10, 0.10);
+curlFinger(humRef, 'Little', 0.10, 0.10, 0.10);
+}
+extraJoy = 0.85;
+mouthOpen = 0.65;
+}
+// Phase "MIKU MIKU BIIIIIM !" (2.65s -> 5.30s)
+else {
+const fireP = (elapsedAnim - 2.65) / 2.65;
+beamGroup.visible = true;
 beamCore.visible = true;
 beamAura.visible = true;
 shockRing.visible = true;
+const pulseBeam = 1 + Math.sin(t * 48) * 0.18;
+chargeOrb.scale.set(1.4 * pulseBeam, 1.4 * pulseBeam, 1.4 * pulseBeam);
 beamCore.scale.set(pulseBeam, 1, pulseBeam);
-beamAura.scale.set(pulseBeam * 1.15, 1, pulseBeam * 1.15);
-const ringScale = 1 + (fireP * 3.5) % 2.2;
+beamAura.scale.set(pulseBeam * 1.18, 1, pulseBeam * 1.18);
+const ringScale = 1 + ((fireP * 4.0) % 2.4);
 shockRing.scale.set(ringScale, ringScale, 1);
-shockRing.position.z = 0.46 + ((fireP * 3.5) % 2.2) * 0.65;
-// Leger tremblement de camera pendant le tir
-camera.position.x = Math.sin(t * 50) * 0.012;
-camera.position.y = 0.92 + Math.cos(t * 45) * 0.012;
+shockRing.position.z = 0.46 + ((fireP * 4.0) % 2.4) * 0.75;
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -0.22;
+bones.lUpperArm.rotation.x = -1.22;
 }
-extraJoy = 0.85 * env;
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.z = 0.22;
+bones.rUpperArm.rotation.x = -1.22;
+}
+if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.12;
+if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.12;
+if (bones.spine) bones.spine.rotation.x = -0.10;
+if (bones.head) {
+bones.head.rotation.x = -0.06;
+bones.head.rotation.z = 0.05;
+}
+if (humRef) {
+curlFinger(humRef, 'Index', 0.03, 0.03, 0.03);
+curlFinger(humRef, 'Middle', 0.03, 0.03, 0.03);
+curlFinger(humRef, 'Ring', 0.03, 0.03, 0.03);
+curlFinger(humRef, 'Little', 0.03, 0.03, 0.03);
+}
+camera.position.x = Math.sin(t * 52) * 0.014;
+camera.position.y = 0.92 + Math.cos(t * 46) * 0.014;
+extraJoy = 0.95;
+mouthOpen = 0.95;
+}
 }
 let blinkVal = 0;
 if (t >= nextBlinkTime) {
@@ -906,12 +1032,12 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-setVrmExpression(currentVrm, 'blink', 'Blink', currentAnim === 'beam' ? 0 : blinkVal);
-if (currentAnim === 'beam') {
-setVrmExpression(currentVrm, 'aa', 'A', 0.95);
-setVrmExpression(currentVrm, 'oh', 'O', 0.35);
+setVrmExpression(currentVrm, 'blink', 'Blink', currentAnim === 'miku123Beam' ? 0 : blinkVal);
+if (currentAnim === 'miku123Beam') {
+setVrmExpression(currentVrm, 'aa', 'A', mouthOpen);
+setVrmExpression(currentVrm, 'oh', 'O', 0.25);
 setVrmExpression(currentVrm, 'ee', 'E', 0);
-setVrmExpression(currentVrm, 'happy', 'Joy', 0.85);
+setVrmExpression(currentVrm, 'happy', 'Joy', extraJoy);
 } else if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
