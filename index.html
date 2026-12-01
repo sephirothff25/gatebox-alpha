@@ -255,6 +255,13 @@
       "La Tour Eiffel peut grandir de quinze centim\u00e8tres en \u00e9t\u00e9 \u00e0 cause de la dilatation du fer."
     ];
 
+    function normalizePlain(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
     function stripPunctuation(str) {
       let out = '';
       const bad = '?!.,;:-';
@@ -270,20 +277,9 @@
       let found = false;
       const keptWords = [];
 
-      for (let i = 0; i < words.length; i++) {
-        const w = words.at(i);
-        const cleanWord = stripPunctuation(w).toLowerCase();
-        if (wakeVariants.indexOf(cleanWord) !== -1) {
-          found = true;
-        } else {
-          keptWords.push(w);
-        }
-      }
-
-      if (!found && Date.now() > awakeUntil) {
-        return null;
-      }
-
+if (!found && Date.now() > awakeUntil) {
+return null;
+}
 return stripPunctuation(keptWords.join(' '));
 }
 function cleanTopic(text) {
@@ -346,25 +342,20 @@ if (!cw) return null;
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
 }
 async function searchWikipediaDirect(topic) {
-const searchUrl = 'wikipedia.org'
+const openUrl = 'wikipedia.org'
 + encodeURIComponent(topic)
-+ '&srlimit=1&format=json&origin=*';
-const sRes = await fetch(searchUrl);
++ '&limit=1&namespace=0&format=json&origin=*';
+const oRes = await fetch(openUrl);
+const oData = await oRes.json();
+const titles = Array.isArray(oData) ? oData.at(1) : null;
+const bestTitle = (Array.isArray(titles) && titles.length) ? titles.at(0) : topic;
+const summaryUrl = 'wikipedia.org' + encodeURIComponent(bestTitle);
+const sRes = await fetch(summaryUrl);
+if (!sRes.ok) return null;
 const sData = await sRes.json();
-const hits = (sData && sData.query && sData.query.search) ? sData.query.search : [];
-if (!hits.length) return null;
-const firstHit = hits.at(0);
-const title = firstHit ? firstHit.title : '';
-if (!title) return null;
-const sumUrl = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&titles='
-+ encodeURIComponent(title)
-+ '&format=json&origin=*';
-const sumRes = await fetch(sumUrl);
-const sumData = await sumRes.json();
-const pages = (sumData && sumData.query && sumData.query.pages) ? Object.values(sumData.query.pages) : [];
-const firstPage = pages.length ? pages.at(0) : null;
-if (!firstPage || !firstPage.extract) return null;
-return firstPage.extract.trim();
+if (!sData || !sData.extract) return null;
+const sentences = sData.extract.split('. ');
+return sentences.slice(0, 2).join('. ').trim();
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -385,74 +376,76 @@ q = extracted;
 }
 awakeUntil = 0;
 const low = q.toLowerCase();
-if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) {
+const plain = normalizePlain(q);
+if (plain.startsWith('bonjour') || plain.startsWith('salut') || plain.startsWith('coucou') || plain.startsWith('bonsoir') || plain.includes('au revoir')) {
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ma\u00eetre ! Je suis ravie de vous retrouver dans ma capsule Gatebox.", false);
 return;
 }
-if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('g\u00e9niale') || low.includes('super')) {
+if (plain.includes('tu es belle') || plain.includes("t'es belle") || plain.includes('mignonne') || plain.includes('geniale') || plain.includes('super')) {
 triggerAnimation('happyJump', 2.2);
 speakFrench("Oh, merci beaucoup ma\u00eetre ! Vous me rendez vraiment heureuse.", false);
 return;
 }
-if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) {
+if (plain.includes('merci') || plain === 'oui' || plain.includes("d'accord")) {
 triggerAnimation('nod', 1.8);
 speakFrench("Avec grand plaisir ma\u00eetre !", false);
 return;
 }
-if (low.includes('bonne nuit') || low.includes('dors bien')) {
+if (plain.includes('bonne nuit') || plain.includes('dors bien')) {
 triggerAnimation('wave', 2.6);
 speakFrench("Bonne nuit ma\u00eetre, faites de beaux r\u00eaves ! Je veille sur vous.", false);
 return;
 }
-if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va')) {
+if (plain.includes('comment vas-tu') || plain.includes('tu vas bien') || plain.includes('ca va')) {
 triggerAnimation('happyJump', 2.0);
 speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journ\u00e9e ?", false);
 return;
 }
-if (low.includes('qui es-tu') || low.includes('ton nom') || low.includes('pr\u00e9sente-toi')) {
+if (plain.includes('qui es-tu') || plain.includes('ton nom') || plain.includes('presente-toi')) {
 triggerAnimation('wave', 2.5);
 speakFrench("Je suis Miku, votre assistante holographique personnelle, toujours pr\u00eate \u00e0 r\u00e9pondre \u00e0 vos questions.", false);
 return;
 }
-if (low.includes('quelle heure') || low === 'heure') {
+if (plain.includes('quelle heure') || plain === 'heure') {
 triggerAnimation('nod', 1.6);
 const now = new Date();
 speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.', false);
 return;
 }
-if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
+if (plain.includes('quel jour') || plain.includes('quelle date') || plain === 'date') {
 triggerAnimation('nod', 1.6);
 const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 speakFrench('Nous sommes le ' + dateStr + '.', false);
 return;
 }
-if (low.includes('blague') || low.includes('fais-moi rire')) {
+if (plain.includes('blague') || plain.includes('fais-moi rire')) {
 triggerAnimation('happyJump', 2.2);
 const j = jokes.at(Math.floor(Math.random() * jokes.length));
 speakFrench(j, false);
 return;
 }
-if (low.includes('anecdote') || low.includes('savoir') || low.includes('insolite')) {
+if (plain.includes('anecdote') || plain.includes('savoir') || plain.includes('insolite')) {
 triggerAnimation('think', 2.2);
 const f = facts.at(Math.floor(Math.random() * facts.length));
 speakFrench("Le saviez-vous ? " + f, false);
 return;
 }
-const calcReply = tryCalculate(low);
+const calcReply = tryCalculate(plain);
 if (calcReply) {
 triggerAnimation('think', 2.0);
 speakFrench(calcReply, false);
 return;
 }
-if (low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
+// Météo (détection sans accent : meteo / quel temps)
+if (plain.includes('meteo') || plain.includes('quel temps')) {
 triggerAnimation('think', 2.2);
 let city = 'Paris';
-const parts = stripPunctuation(low).split(' ');
-const idxA = parts.lastIndexOf('\u00e0');
-const idxA2 = parts.lastIndexOf('a');
+const parts = stripPunctuation(plain).split(' ');
+const idxA = parts.lastIndexOf('a');
 const idxSur = parts.lastIndexOf('sur');
-const cut = Math.max(idxA, idxA2, idxSur);
+const idxDe = parts.lastIndexOf('de');
+const cut = Math.max(idxA, idxSur, idxDe);
 if (cut >= 0 && cut < parts.length - 1) {
 city = parts.slice(cut + 1).join(' ');
 }
@@ -461,10 +454,15 @@ try {
 const wReply = await getWeatherForCity(city);
 if (wReply) {
 speakFrench(wReply, false);
+} else {
+speakFrench("Je n'ai pas trouv\u00e9 la ville " + city + " pour la m\u00e9t\u00e9o.", false);
+}
+} catch (e) {
+speakFrench("Erreur r\u00e9seau m\u00e9t\u00e9o : " + (e.message || 'connexion bloqu\u00e9e'), false);
+}
 return;
 }
-} catch (e) {}
-}
+// Recherche Wikipédia FR en direct
 const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
@@ -476,7 +474,7 @@ speakFrench(wikiReply, false);
 speakFrench("D\u00e9sol\u00e9e ma\u00eetre, je n'ai pas trouv\u00e9 d'article pr\u00e9cis concernant " + topic + ".", false);
 }
 } catch (err) {
-speakFrench("Je n'arrive pas \u00e0 joindre Wikip\u00e9dia pour le moment.", false);
+speakFrench("Erreur r\u00e9seau Wikip\u00e9dia : " + (err.message || 'connexion bloqu\u00e9e'), false);
 }
 }
 document.getElementById('btnTest').addEventListener('click', () => {
@@ -492,7 +490,7 @@ sayInput.value = '';
 processQuestion(txt, false);
 });
 // =========================================================
-// 3. ECOUTE CALME DU MOT-CLE "MIKU" (SANS BOUCLE NI CONFLIT)
+// 3. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
