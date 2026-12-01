@@ -1,3 +1,4 @@
+html
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -38,6 +39,7 @@
       font-weight: bold; cursor: pointer;
     }
     button.active { background: #00d9ff; color: #000000; }
+    button.beam-btn { background: #005f73; border-color: #00ffff; color: #00ffff; }
     #status {
       position: fixed; bottom: 14px; left: 10px; right: 10px;
       z-index: 50; text-align: center; font-size: 13px;
@@ -55,11 +57,12 @@
 </head>
 <body>
   <div id="hud">
-    <select id="voiceSelect" style="max-width:115px; font-weight:normal"></select>
+    <select id="voiceSelect" style="max-width:105px; font-weight:normal"></select>
     <button id="btnTest" type="button">Test</button>
+    <button id="btnBeam" type="button" class="beam-btn">Beam!</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
-    <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:100px; font-weight:normal" />
+    <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:90px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
   </div>
 
@@ -109,6 +112,59 @@
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec || 2.4;
+    }
+
+    // Effet sonore synthetise WebAudio pour le Miku Miku Beam
+    function playBeamSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        // 1. Montee d'energie (0 -> 1.2s)
+        const oscCharge = ctx.createOscillator();
+        const gainCharge = ctx.createGain();
+        oscCharge.type = 'sine';
+        oscCharge.frequency.setValueAtTime(180, now);
+        oscCharge.frequency.exponentialRampToValueAtTime(1100, now + 1.2);
+        gainCharge.gain.setValueAtTime(0.01, now);
+        gainCharge.gain.linearRampToValueAtTime(0.18, now + 1.15);
+        gainCharge.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+        oscCharge.connect(gainCharge);
+        gainCharge.connect(ctx.destination);
+        oscCharge.start(now);
+        oscCharge.stop(now + 1.25);
+
+        // 2. Tir du rayon (1.2s -> 3.3s)
+        const oscBeam = ctx.createOscillator();
+        const oscSub = ctx.createOscillator();
+        const gainBeam = ctx.createGain();
+        oscBeam.type = 'sawtooth';
+        oscSub.type = 'triangle';
+        oscBeam.frequency.setValueAtTime(880, now + 1.2);
+        oscBeam.frequency.exponentialRampToValueAtTime(440, now + 3.3);
+        oscSub.frequency.setValueAtTime(110, now + 1.2);
+
+        gainBeam.gain.setValueAtTime(0.001, now + 1.18);
+        gainBeam.gain.linearRampToValueAtTime(0.22, now + 1.25);
+        gainBeam.gain.setValueAtTime(0.18, now + 2.9);
+        gainBeam.gain.exponentialRampToValueAtTime(0.001, now + 3.4);
+
+        oscBeam.connect(gainBeam);
+        oscSub.connect(gainBeam);
+        gainBeam.connect(ctx.destination);
+        oscBeam.start(now + 1.2);
+        oscSub.start(now + 1.2);
+        oscBeam.stop(now + 3.4);
+        oscSub.stop(now + 3.4);
+      } catch (e) {}
+    }
+
+    function launchMikuBeam() {
+      triggerAnimation('beam', 3.5);
+      playBeamSound();
+      speakFrench("Miku Miku Biiiiiiim !", false);
     }
 
     // =========================================================
@@ -205,7 +261,7 @@
           const u = new SpeechSynthesisUtterance(clean);
           u.lang = 'fr-FR';
           u.rate = 0.96;
-          u.pitch = 1.02;
+          u.pitch = 1.05;
           u.volume = 1.0;
           if (chosenVoice) u.voice = chosenVoice;
 
@@ -227,82 +283,72 @@
             clearTimeout(stopTimer);
             isSpeaking = false;
           };
-          window.speechSynthesis.speak(u);
-        }
-
-        speakNextSegment();
-      } catch (e) {
-        clearTimeout(stopTimer);
-        isSpeaking = false;
-      }
-    }
-
-    // =========================================================
-    // 2. MOT-CLE "MIKU" & DIALOGUE LOCAL
-    // =========================================================
-    const chatReplies = [
-      "Je vous \u00e9coute attentivement ! Demandez-moi l'heure, la date ou un calcul.",
-      "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
-      "Je suis l\u00e0 pour vous tenir compagnie. Que souhaitez-vous faire ?"
-    ];
-
-    function normalizePlain(str) {
-      return str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-    }
-
-    function stripPunctuation(str) {
-      let out = '';
-      const bad = '?!.,;:-';
-      for (let i = 0; i < str.length; i++) {
-        if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
-      }
-      return out.trim();
-    }
-
-    function extractAfterWakeWord(rawText) {
-      const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
-      const words = rawText.trim().split(' ');
-      let found = false;
-      const keptWords = [];
-
-      for (let i = 0; i < words.length; i++) {
-        const w = words.at(i);
-        const cleanWord = stripPunctuation(w).toLowerCase();
-        if (wakeVariants.indexOf(cleanWord) !== -1) {
-          found = true;
-        } else {
-          keptWords.push(w);
-        }
-      }
-
-      if (!found && Date.now() > awakeUntil) {
-        return null;
-      }
-
-      return stripPunctuation(keptWords.join(' '));
-    }
-
-    function tryCalculate(low) {
-      let cleaned = low
-        .split('combien font').join('')
-        .split('calcule').join('')
-        .split('fois').join('*')
-        .split('x').join('*')
-        .split('plus').join('+')
-        .split('moins').join('-')
-        .split(',').join('.');
-
-      let expr = '';
-      const allowed = '0123456789+*/().-';
-      for (let i = 0; i < cleaned.length; i++) {
-        const ch = cleaned.charAt(i);
-        if (allowed.indexOf(ch) !== -1) expr += ch;
-      }
-      if (!expr) return null;
-      if (expr.indexOf('+') === -1 && expr.indexOf('-') === -1 && expr.indexOf('*') === -1 && expr.indexOf('/') === -1) {
+window.speechSynthesis.speak(u);
+}
+speakNextSegment();
+} catch (e) {
+clearTimeout(stopTimer);
+isSpeaking = false;
+}
+}
+// =========================================================
+// 2. MOT-CLE "MIKU" & DIALOGUE LOCAL
+// =========================================================
+const chatReplies = [
+"Je vous \u00e9coute attentivement ! Demandez-moi l'heure, la date, un calcul ou le Miku Miku Beam.",
+"C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
+"Je suis l\u00e0 pour vous tenir compagnie. Que souhaitez-vous faire ?"
+];
+function normalizePlain(str) {
+return str
+.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g, '');
+}
+function stripPunctuation(str) {
+let out = '';
+const bad = '?!.,;:-';
+for (let i = 0; i < str.length; i++) {
+if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
+}
+return out.trim();
+}
+function extractAfterWakeWord(rawText) {
+const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
+const words = rawText.trim().split(' ');
+let found = false;
+const keptWords = [];
+for (let i = 0; i < words.length; i++) {
+const w = words.at(i);
+const cleanWord = stripPunctuation(w).toLowerCase();
+if (wakeVariants.indexOf(cleanWord) !== -1) {
+found = true;
+} else {
+keptWords.push(w);
+}
+}
+if (!found && Date.now() > awakeUntil) {
+return null;
+}
+return stripPunctuation(keptWords.join(' '));
+}
+function tryCalculate(low) {
+let cleaned = low
+.split('combien font').join('')
+.split('calcule').join('')
+.split('fois').join('')
+.split('x').join('')
+.split('plus').join('+')
+.split('moins').join('-')
+.split(',').join('.');
+let expr = '';
+const allowed = '0123456789+/().-';
+for (let i = 0; i < cleaned.length; i++) {
+const ch = cleaned.charAt(i);
+if (allowed.indexOf(ch) !== -1) expr += ch;
+}
+if (!expr) return null;
+if (expr.indexOf('+') === -1 && expr.indexOf('-') === -1 && expr.indexOf('') === -1 && expr.indexOf('/') === -1) {
 return null;
 }
 try {
@@ -332,6 +378,10 @@ q = extracted;
 }
 awakeUntil = 0;
 const plain = normalizePlain(q);
+if (plain.includes('beam') || plain.includes('bim') || plain.includes('rayon') || plain.includes('attaque')) {
+launchMikuBeam();
+return;
+}
 if (plain.startsWith('bonjour') || plain.startsWith('salut') || plain.startsWith('coucou') || plain.startsWith('bonsoir') || plain.includes('au revoir')) {
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox.", false);
@@ -389,6 +439,9 @@ autoStandby = true;
 btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ! Je suis pr\u00eate. Dites simplement Miku suivi de votre demande.", false);
+});
+document.getElementById('btnBeam').addEventListener('click', () => {
+launchMikuBeam();
 });
 document.getElementById('btnSay').addEventListener('click', () => {
 const txt = sayInput.value.trim();
@@ -468,7 +521,7 @@ statusEl.textContent = 'Micro coup\u00e9';
 }
 });
 // =========================================================
-// 4. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
+// 4. SCENE 3D VRM & MIKU MIKU BEAM 3D
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
@@ -500,6 +553,36 @@ new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transpare
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
 scene.add(ringOuter);
+// Objets 3D du Miku Miku Beam (sphere d'energie + coeur blanc + halo cyan + onde de choc)
+const beamGroup = new THREE.Group();
+beamGroup.visible = false;
+scene.add(beamGroup);
+const chargeOrb = new THREE.Mesh(
+new THREE.SphereGeometry(0.14, 24, 24),
+new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 })
+);
+chargeOrb.position.set(0, 1.05, 0.42);
+beamGroup.add(chargeOrb);
+const beamCore = new THREE.Mesh(
+new THREE.CylinderGeometry(0.055, 0.09, 4.2, 24, 1, true),
+new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+);
+beamCore.rotation.x = Math.PI / 2;
+beamCore.position.set(0, 1.05, 2.52);
+beamGroup.add(beamCore);
+const beamAura = new THREE.Mesh(
+new THREE.CylinderGeometry(0.15, 0.26, 4.2, 24, 1, true),
+new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+);
+beamAura.rotation.x = Math.PI / 2;
+beamAura.position.set(0, 1.05, 2.52);
+beamGroup.add(beamAura);
+const shockRing = new THREE.Mesh(
+new THREE.RingGeometry(0.16, 0.24, 48),
+new THREE.MeshBasicMaterial({ color: 0x7ee8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+shockRing.position.set(0, 1.05, 0.46);
+beamGroup.add(shockRing);
 let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
 renderer.domElement.addEventListener('touchstart', (e) => {
 if (e.touches.length === 1) {
@@ -582,7 +665,8 @@ loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
 function applyRestPose() {
 if (!humRef) return;
 if (bones.hips) bones.hips.rotation.z = 0.025;
-if (bones.spine) bones.spine.rotation.z = -0.02;
+if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
+if (bones.chest) { bones.chest.rotation.x = 0; }
 if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
 if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
 if (bones.lUpperArm) {
@@ -598,10 +682,12 @@ bones.rUpperArm.rotation.y = 0.15;
 if (bones.lLowerArm) {
 bones.lLowerArm.rotation.y = -0.38;
 bones.lLowerArm.rotation.x = -0.15;
+bones.lLowerArm.rotation.z = 0;
 }
 if (bones.rLowerArm) {
 bones.rLowerArm.rotation.y = 0.38;
 bones.rLowerArm.rotation.x = -0.15;
+bones.rLowerArm.rotation.z = 0;
 }
 if (bones.lHand) {
 bones.lHand.rotation.x = -0.12;
@@ -684,14 +770,18 @@ if (currentAnim) {
 const elapsed = nowSec - animStartTime;
 if (elapsed >= animDuration) {
 currentAnim = null;
+beamGroup.visible = false;
+camera.position.set(0, 0.92, 3.62);
 applyRestPose();
 } else {
 animProgress = elapsed / animDuration;
 }
 }
 const isAwake = Date.now() < awakeUntil;
-ringInner.material.color.setHex(isAwake ? 0x00ffaa : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff));
-const pulse = 1 + Math.sin(t * (isSpeaking ? 8.5 : 2.5)) * 0.03;
+ringInner.material.color.setHex(
+currentAnim === 'beam' ? 0x00ffff : (isAwake ? 0x00ffaa : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
+);
+const pulse = 1 + Math.sin(t * (currentAnim === 'beam' ? 18.0 : (isSpeaking ? 8.5 : 2.5))) * 0.04;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
 let baseY = Math.sin(t * 2.0) * 0.005;
@@ -746,6 +836,67 @@ curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 }
 }
+// ANIMATION SPECIALE : MIKU MIKU BEAM
+if (currentAnim === 'beam') {
+beamGroup.visible = true;
+beamGroup.rotation.y = currentVrm.scene.rotation.y;
+const chargePhase = animProgress < 0.35;
+const env = Math.sin(animProgress * Math.PI);
+// Les deux bras tendus vers l'avant pour concentrer et tirer le rayon
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -1.14 + 0.92 * env;
+bones.lUpperArm.rotation.x = -1.15 * env;
+bones.lUpperArm.rotation.y = -0.25 * env;
+}
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.z = 1.14 - 0.92 * env;
+bones.rUpperArm.rotation.x = -1.15 * env;
+bones.rUpperArm.rotation.y = 0.25 * env;
+}
+if (bones.lLowerArm) {
+bones.lLowerArm.rotation.y = -0.38 + 0.25 * env;
+bones.lLowerArm.rotation.x = -0.15 * env;
+}
+if (bones.rLowerArm) {
+bones.rLowerArm.rotation.y = 0.38 - 0.25 * env;
+bones.rLowerArm.rotation.x = -0.15 * env;
+}
+if (bones.spine) bones.spine.rotation.x = (chargePhase ? 0.08 : -0.10) * env;
+if (bones.head) {
+bones.head.rotation.x = (chargePhase ? 0.06 : -0.08) * env;
+bones.head.rotation.z = 0.05 * env;
+}
+if (humRef) {
+curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
+}
+if (chargePhase) {
+const p = animProgress / 0.35;
+const s = 0.3 + p * 1.1 + Math.sin(t * 35) * 0.12;
+chargeOrb.scale.set(s, s, s);
+beamCore.visible = false;
+beamAura.visible = false;
+shockRing.visible = false;
+} else {
+const fireP = (animProgress - 0.35) / 0.65;
+const pulseBeam = 1 + Math.sin(t * 45) * 0.18;
+chargeOrb.scale.set(1.35 * pulseBeam, 1.35 * pulseBeam, 1.35 * pulseBeam);
+beamCore.visible = true;
+beamAura.visible = true;
+shockRing.visible = true;
+beamCore.scale.set(pulseBeam, 1, pulseBeam);
+beamAura.scale.set(pulseBeam * 1.15, 1, pulseBeam * 1.15);
+const ringScale = 1 + (fireP * 3.5) % 2.2;
+shockRing.scale.set(ringScale, ringScale, 1);
+shockRing.position.z = 0.46 + ((fireP * 3.5) % 2.2) * 0.65;
+// Leger tremblement de camera pendant le tir
+camera.position.x = Math.sin(t * 50) * 0.012;
+camera.position.y = 0.92 + Math.cos(t * 45) * 0.012;
+}
+extraJoy = 0.85 * env;
+}
 let blinkVal = 0;
 if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
@@ -755,8 +906,13 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-setVrmExpression(currentVrm, 'blink', 'Blink', blinkVal);
-if (isSpeaking) {
+setVrmExpression(currentVrm, 'blink', 'Blink', currentAnim === 'beam' ? 0 : blinkVal);
+if (currentAnim === 'beam') {
+setVrmExpression(currentVrm, 'aa', 'A', 0.95);
+setVrmExpression(currentVrm, 'oh', 'O', 0.35);
+setVrmExpression(currentVrm, 'ee', 'E', 0);
+setVrmExpression(currentVrm, 'happy', 'Joy', 0.85);
+} else if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
 const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
