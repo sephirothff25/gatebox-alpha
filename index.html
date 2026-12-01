@@ -329,7 +329,7 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-// Météo gratuite sans clé API (Open-Meteo)
+// MÃ©tÃ©o gratuite sans clÃ© API (Open-Meteo)
 async function getWeatherForCity(city) {
 const geoUrl = 'open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr';
 const geoRes = await fetch(geoUrl);
@@ -343,7 +343,7 @@ const cw = wData ? wData.current_weather : null;
 if (!cw) return null;
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
 }
-// Recherche Wikipédia FR en direct sans clé API (CORS origin=)
+// Recherche WikipÃ©dia FR en direct sans clÃ© API (CORS origin=)
 async function searchWikipediaDirect(topic) {
 const searchUrl = 'wikipedia.org'
 + encodeURIComponent(topic)
@@ -445,7 +445,7 @@ triggerAnimation('think', 2.0);
 speakFrench(calcReply, false);
 return;
 }
-// 5. Météo en direct sans clé API (Open-Meteo)
+// 5. MÃ©tÃ©o en direct sans clÃ© API (Open-Meteo)
 if (low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
 triggerAnimation('think', 2.2);
 let city = 'Paris';
@@ -466,7 +466,7 @@ return;
 }
 } catch (e) {}
 }
-// 6. Recherche Wikipédia FR en direct sans clé API
+// 6. Recherche WikipÃ©dia FR en direct sans clÃ© API
 const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
@@ -872,3 +872,7 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+  </script>
+</body>
+</html>    
