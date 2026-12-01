@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + API REST WIKIPEDIA & METEO OPEN-METEO
+    // 2. MOT-CLE "MIKU" + WIKIPEDIA OPENSEARCH & METEO OPEN-METEO
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -270,7 +270,7 @@
       'reims': { name: 'Reims', lat: 49.2583, lon: 4.0317 },
       'toulon': { name: 'Toulon', lat: 43.1242, lon: 5.9280 },
       'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
-      'dijon': { name: 'Dijon', lat: 47.3220, lon: 5.0415 },
+'dijon': { name: 'Dijon', lat: 47.3220, lon: 5.0415 },
 'angers': { name: 'Angers', lat: 47.4784, lon: -0.5632 },
 'nimes': { name: 'N\u00eemes', lat: 43.8367, lon: 4.3601 },
 'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.7772, lon: 3.0870 },
@@ -347,9 +347,7 @@ for (let i = 0; i < articles.length; i++) {
 const a = articles.at(i);
 if (s.startsWith(a)) s = s.slice(a.length).trim();
 }
-s = s.trim();
-if (!s) return 'France';
-return s.charAt(0).toUpperCase() + s.slice(1);
+return s.trim() || text.trim() || 'France';
 }
 function tryCalculate(low) {
 let cleaned = low
@@ -378,12 +376,27 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-async function searchWikipediaRest(topic) {
-const safeTitle = cleanTopic(topic).split(' ').join('_');
-const restUrl = 'wikipedia.org' + encodeURIComponent(safeTitle);
-const res = await fetch(restUrl, {
-headers: { 'Api-User-Agent': 'GateboxMiku/1.0 (contact@example.com)' }
-});
+// 1) Trouve le titre exact via OpenSearch, puis 2) lit le resume via REST v1
+async function searchWikipediaSmart(topic) {
+const query = cleanTopic(topic);
+const headers = { 'Api-User-Agent': 'GateboxMiku/1.0 (contact@example.com)' };
+let exactTitle = query;
+try {
+const openUrl = 'wikipedia.org'
++ encodeURIComponent(query)
++ '&limit=1&namespace=0&format=json&origin=*';
+const oRes = await fetch(openUrl, { headers: headers });
+if (oRes.ok) {
+const oData = await oRes.json();
+const titles = Array.isArray(oData) ? oData.at(1) : null;
+if (Array.isArray(titles) && titles.length && titles.at(0)) {
+exactTitle = titles.at(0);
+}
+}
+} catch (e) {}
+const slug = exactTitle.trim().split(' ').join('_');
+const restUrl = 'wikipedia.org' + encodeURIComponent(slug);
+const res = await fetch(restUrl, { headers: headers });
 if (!res.ok) {
 if (res.status === 404) return null;
 throw new Error('Wiki HTTP ' + res.status);
@@ -408,14 +421,14 @@ loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 }
 }
 if (!loc) return null;
-const fUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current_weather=true';
+const fUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code,wind_speed_10m';
 const fRes = await fetch(fUrl);
 if (!fRes.ok) throw new Error('Open-Meteo HTTP ' + fRes.status);
 const fData = await fRes.json();
-const cw = fData ? fData.current_weather : null;
-if (!cw) return null;
-const sky = weatherCodeToFrench(cw.weathercode || 0);
-return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
+const cur = fData ? fData.current : null;
+if (!cur) return null;
+const sky = weatherCodeToFrench(cur.weather_code || 0);
+return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cur.temperature_2m) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cur.wind_speed_10m) + ' kilom\u00e8tres heure.';
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -524,7 +537,7 @@ const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
 try {
-const wikiReply = await searchWikipediaRest(topic);
+const wikiReply = await searchWikipediaSmart(topic);
 if (wikiReply) {
 speakFrench(wikiReply, false);
 } else {
