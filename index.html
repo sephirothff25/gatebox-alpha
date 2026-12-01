@@ -339,26 +339,28 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 return null;
 }
 async function getWeatherForCity(city) {
-const geoUrl = 'open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr&format=json';
+const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
+const geoUrl = 'open-meteo.com' + encodeURIComponent(safeCity) + '&count=1&language=fr';
 const geoRes = await fetch(geoUrl);
-if (!geoRes.ok) throw new Error('HTTP ' + geoRes.status);
+if (!geoRes.ok) throw new Error('Geo HTTP ' + geoRes.status + ' (' + safeCity + ')');
 const geoData = await geoRes.json();
 const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
 if (!loc) return null;
 const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
 const wRes = await fetch(wUrl);
-if (!wRes.ok) throw new Error('HTTP ' + wRes.status);
+if (!wRes.ok) throw new Error('Meteo HTTP ' + wRes.status);
 const wData = await wRes.json();
 const cw = wData ? wData.current_weather : null;
 if (!cw) return null;
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
 }
 async function searchWikipediaDirect(topic) {
+const safeTopic = (topic && topic.trim()) ? topic.trim() : 'France';
 const url = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&generator=search&gsrsearch='
-+ encodeURIComponent(topic)
++ encodeURIComponent(safeTopic)
 + '&gsrlimit=1&format=json&origin=*';
 const res = await fetch(url);
-if (!res.ok) throw new Error('HTTP ' + res.status);
+if (!res.ok) throw new Error('Wiki HTTP ' + res.status + ' (' + safeTopic + ')');
 const data = await res.json();
 const pagesObj = (data && data.query && data.query.pages) ? data.query.pages : null;
 if (!pagesObj) return null;
