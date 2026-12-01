@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + DIAGNOSTIC URL & WIKIPEDIA / METEO
+    // 2. MOT-CLE "MIKU" + API REST WIKIPEDIA & METEO WTTR.IN
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -287,13 +287,11 @@
         }
       }
 
-      if (!found && Date.now() > awakeUntil) {
-        return null;
-      }
-
-      return stripPunctuation(keptWords.join(' '));
-    }
-
+if (!found && Date.now() > awakeUntil) {
+return null;
+}
+return stripPunctuation(keptWords.join(' '));
+}
 function cleanTopic(text) {
 let s = stripPunctuation(text).toLowerCase();
 const prefixes = [
@@ -311,7 +309,9 @@ for (let i = 0; i < articles.length; i++) {
 const a = articles.at(i);
 if (s.startsWith(a)) s = s.slice(a.length).trim();
 }
-return s || text;
+s = s.trim();
+if (!s) return 'France';
+return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function tryCalculate(low) {
 let cleaned = low
@@ -340,42 +340,38 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-async function fetchJsonWithHost(url, label) {
-const res = await fetch(url, { method: 'GET', mode: 'cors', credentials: 'omit' });
-const text = await res.text();
+// Recherche via API REST officielle Wikimedia (/api/rest_v1/page/summary/)
+async function searchWikipediaRest(topic) {
+const safeTitle = cleanTopic(topic).split(' ').join('_');
+const restUrl = 'wikipedia.org' + encodeURIComponent(safeTitle);
+const res = await fetch(restUrl, {
+headers: { 'Api-User-Agent': 'GateboxMiku/1.0 (contact@example.com)' }
+});
 if (!res.ok) {
-throw new Error('HTTP ' + res.status + ' sur ' + label);
+if (res.status === 404) return null;
+throw new Error('Wiki HTTP ' + res.status);
 }
-try {
-return JSON.parse(text);
-} catch (e) {
-throw new Error('JSON invalide sur ' + label);
+const data = await res.json();
+if (!data || !data.extract) return null;
+const sentences = data.extract.split('. ');
+return sentences.slice(0, 2).join('. ').trim();
 }
-}
-async function searchWikipediaDirect(topic) {
-const safeTopic = (topic && topic.trim()) ? topic.trim() : 'France';
-const url = 'wikipedia.org∝=extracts&exintro=1&explaintext=1&exsentences=2&generator=search&gsrsearch='
-+ encodeURIComponent(safeTopic)
-+ '&gsrlimit=1&format=json&origin=*';
-const data = await fetchJsonWithHost(url, 'fr.wikipedia.org');
-const pagesObj = (data && data.query && data.query.pages) ? data.query.pages : null;
-if (!pagesObj) return null;
-const pagesList = Object.values(pagesObj);
-const firstPage = pagesList.length ? pagesList.at(0) : null;
-if (!firstPage || !firstPage.extract) return null;
-return firstPage.extract.trim();
-}
-async function getWeatherForCity(city) {
+// Météo via wttr.in (JSON direct sans géocodage préalable)
+async function getWeatherWttr(city) {
 const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
-const geoUrl = 'open-meteo.com' + encodeURIComponent(safeCity) + '&count=1&language=fr&format=json';
-const geoData = await fetchJsonWithHost(geoUrl, 'open-meteo.com');
-const loc = (geoData && geoData.results && geoData.results.length) ? geoData.results.at(0) : null;
-if (!loc) return null;
-const wUrl = 'open-meteo.com' + loc.latitude + '&longitude=' + loc.longitude + '&current_weather=true';
-const wData = await fetchJsonWithHost(wUrl, 'open-meteo.com');
-const cw = wData ? wData.current_weather : null;
-if (!cw) return null;
-return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
+const url = 'wttr.in' + encodeURIComponent(safeCity) + '?format=j1〈=fr';
+const res = await fetch(url);
+if (!res.ok) throw new Error('Wttr HTTP ' + res.status);
+const data = await res.json();
+const curList = data ? data.current_condition : null;
+const cur = (Array.isArray(curList) && curList.length) ? curList.at(0) : null;
+if (!cur) return null;
+const temp = cur.temp_C || '?';
+const wind = cur.windspeedKmph || '?';
+const descList = cur.lang_fr || cur.weatherDesc;
+const descObj = (Array.isArray(descList) && descList.length) ? descList.at(0) : null;
+const desc = descObj ? descObj.value : '';
+return 'A ' + safeCity + ', il fait actuellement ' + temp + ' degr\u00e9s' + (desc ? ', ' + desc.toLowerCase() : '') + ', avec un vent de ' + wind + ' kilom\u00e8tres heure.';
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -469,7 +465,7 @@ city = parts.slice(cut + 1).join(' ');
 }
 statusEl.textContent = 'M\u00e9t\u00e9o pour ' + city + '...';
 try {
-const wReply = await getWeatherForCity(city);
+const wReply = await getWeatherWttr(city);
 if (wReply) {
 speakFrench(wReply, false);
 } else {
@@ -484,7 +480,7 @@ const topic = cleanTopic(q);
 triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + topic + '...';
 try {
-const wikiReply = await searchWikipediaDirect(topic);
+const wikiReply = await searchWikipediaRest(topic);
 if (wikiReply) {
 speakFrench(wikiReply, false);
 } else {
