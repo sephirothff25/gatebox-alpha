@@ -271,7 +271,7 @@
       'toulon': { name: 'Toulon', lat: 43.12, lon: 5.93 },
       'grenoble': { name: 'Grenoble', lat: 45.19, lon: 5.72 },
       'dijon': { name: 'Dijon', lat: 47.32, lon: 5.04 },
-'angers': { name: 'Angers', lat: 47.48, lon: -0.56 },
+      'angers': { name: 'Angers', lat: 47.48, lon: -0.56 },
 'nimes': { name: 'N\u00eemes', lat: 43.84, lon: 4.36 },
 'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.78, lon: 3.09 },
 'tours': { name: 'Tours', lat: 47.39, lon: 0.68 },
@@ -436,7 +436,7 @@ loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 } catch (e) {}
 }
 if (!loc) return null;
-// 1. Source principale : Open-Meteo (parametres v1 actuels)
+// 1. Source principale : Open-Meteo
 try {
 const omUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code,wind_speed_10m';
 const omRes = await fetch(omUrl);
@@ -449,14 +449,14 @@ return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cur.temperature_
 }
 }
 } catch (e) {}
-// 2. Source de secours : 7Timer! (API meteo mondiale gratuite sans cle)
+// 2. Source de secours : 7Timer!
 const stUrl = '7timer.info' + loc.lon + '&lat=' + loc.lat + '&ac=0&unit=metric&output=json&tzshift=0';
 const stRes = await fetch(stUrl);
 if (!stRes.ok) throw new Error('7Timer HTTP ' + stRes.status);
 const stData = await stRes.json();
 const series = (stData && Array.isArray(stData.dataseries) && stData.dataseries.length) ? stData.dataseries.at(0) : null;
 if (!series || typeof series.temp2m !== 'number') return null;
-return 'A ' + loc.name + ', la temp\u00e9rature actuelle est d'environ ' + Math.round(series.temp2m) + ' degr\u00e9s.';
+return "A " + loc.name + ", la temp\u00e9rature actuelle est d'environ " + Math.round(series.temp2m) + " degr\u00e9s.";
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
