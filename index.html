@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Gatebox VRM - Miku</title>
+  <title>Gatebox VRM - Miku v12</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -59,12 +59,12 @@
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
-    <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:100px; font-weight:normal" />
+    <input id="sayInput" type="text" placeholder="Parler a Miku (v12)..." style="flex:1; min-width:100px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
   </div>
 
   <div id="stage"></div>
-  <div id="status">Initialisation de Miku...</div>
+  <div id="status">Initialisation de Miku (v12)...</div>
 
   <script>
     const statusEl = document.getElementById('status');
@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + WIKIPEDIA REST & METEO MULTI-SOURCES
+    // 2. MOT-CLE "MIKU" + WIKIPEDIA & METEO
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -270,8 +270,8 @@
       'reims': { name: 'Reims', lat: 49.26, lon: 4.03 },
       'toulon': { name: 'Toulon', lat: 43.12, lon: 5.93 },
       'grenoble': { name: 'Grenoble', lat: 45.19, lon: 5.72 },
-      'dijon': { name: 'Dijon', lat: 47.32, lon: 5.04 },
-      'angers': { name: 'Angers', lat: 47.48, lon: -0.56 },
+'dijon': { name: 'Dijon', lat: 47.32, lon: 5.04 },
+'angers': { name: 'Angers', lat: 47.48, lon: -0.56 },
 'nimes': { name: 'N\u00eemes', lat: 43.84, lon: 4.36 },
 'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.78, lon: 3.09 },
 'tours': { name: 'Tours', lat: 47.39, lon: 0.68 },
@@ -389,33 +389,24 @@ return null;
 async function fetchSummaryBySlug(slug) {
 const restUrl = 'wikipedia.org' + encodeURIComponent(slug);
 const res = await fetch(restUrl);
-if (!res.ok) return null;
+if (!res.ok) return { status: res.status, text: null };
 const data = await res.json();
-if (!data || !data.extract) return null;
+if (!data || !data.extract) return { status: 200, text: null };
 const sentences = data.extract.split('. ');
-return sentences.slice(0, 2).join('. ').trim();
+return { status: 200, text: sentences.slice(0, 2).join('. ').trim() };
 }
 async function searchWikipediaSmart(topic) {
 const query = cleanTopic(topic);
 const titleSlug = toWikiTitleCase(query);
-const directRes = await fetchSummaryBySlug(titleSlug);
-if (directRes) return directRes;
+const res1 = await fetchSummaryBySlug(titleSlug);
+if (res1.text) return res1.text;
 const sentenceSlug = query.charAt(0).toUpperCase() + query.slice(1).split(' ').join('_');
 if (sentenceSlug !== titleSlug) {
-const secondRes = await fetchSummaryBySlug(sentenceSlug);
-if (secondRes) return secondRes;
+const res2 = await fetchSummaryBySlug(sentenceSlug);
+if (res2.text) return res2.text;
 }
-const openUrl = 'wikipedia.org'
-+ encodeURIComponent(query)
-+ '&limit=1&namespace=0&format=json&origin=*';
-const oRes = await fetch(openUrl);
-if (oRes.ok) {
-const oData = await oRes.json();
-const titles = Array.isArray(oData) ? oData.at(1) : null;
-if (Array.isArray(titles) && titles.length && titles.at(0)) {
-const foundSlug = titles.at(0).trim().split(' ').join('_');
-return await fetchSummaryBySlug(foundSlug);
-}
+if (res1.status !== 200 && res1.status !== 404) {
+throw new Error('HTTP ' + res1.status);
 }
 return null;
 }
@@ -436,27 +427,14 @@ loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 } catch (e) {}
 }
 if (!loc) return null;
-// 1. Source principale : Open-Meteo
-try {
 const omUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code,wind_speed_10m';
 const omRes = await fetch(omUrl);
-if (omRes.ok) {
+if (!omRes.ok) throw new Error('HTTP ' + omRes.status + ' (verifiez VPN/DNS/4G)');
 const omData = await omRes.json();
 const cur = omData ? omData.current : null;
-if (cur && typeof cur.temperature_2m === 'number') {
+if (!cur || typeof cur.temperature_2m !== 'number') return null;
 const sky = weatherCodeToFrench(cur.weather_code || 0);
 return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cur.temperature_2m) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cur.wind_speed_10m || 0) + ' kilom\u00e8tres heure.';
-}
-}
-} catch (e) {}
-// 2. Source de secours : 7Timer!
-const stUrl = '7timer.info' + loc.lon + '&lat=' + loc.lat + '&ac=0&unit=metric&output=json&tzshift=0';
-const stRes = await fetch(stUrl);
-if (!stRes.ok) throw new Error('7Timer HTTP ' + stRes.status);
-const stData = await stRes.json();
-const series = (stData && Array.isArray(stData.dataseries) && stData.dataseries.length) ? stData.dataseries.at(0) : null;
-if (!series || typeof series.temp2m !== 'number') return null;
-return "A " + loc.name + ", la temp\u00e9rature actuelle est d'environ " + Math.round(series.temp2m) + " degr\u00e9s.";
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -477,6 +455,10 @@ q = extracted;
 }
 awakeUntil = 0;
 const plain = normalizePlain(q);
+if (plain === 'version') {
+speakFrench("Version 12 active sur GitHub Pages.", false);
+return;
+}
 if (plain.startsWith('bonjour') || plain.startsWith('salut') || plain.startsWith('coucou') || plain.startsWith('bonsoir') || plain.includes('au revoir')) {
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ma\u00eetre ! Je suis ravie de vous retrouver dans ma capsule Gatebox.", false);
@@ -557,7 +539,7 @@ speakFrench(wReply, false);
 speakFrench("Je n'ai pas trouv\u00e9 la m\u00e9t\u00e9o pour " + city + ".", false);
 }
 } catch (e) {
-speakFrench("Erreur m\u00e9t\u00e9o (" + city + ") : " + (e.message || 'blocage'), false);
+speakFrench("Erreur m\u00e9t\u00e9o : " + (e.message || 'blocage'), false);
 }
 return;
 }
@@ -569,17 +551,17 @@ const wikiReply = await searchWikipediaSmart(topic);
 if (wikiReply) {
 speakFrench(wikiReply, false);
 } else {
-speakFrench("D\u00e9sol\u00e9e ma\u00eetre, je n'ai pas trouv\u00e9 d'article pr\u00e9cis concernant " + topic + ".", false);
+speakFrench("D\u00e9sol\u00e9e ma\u00eetre, aucun r\u00e9sultat pour " + topic + " (verifiez votre connexion 4G/Wi-Fi).", false);
 }
 } catch (err) {
-speakFrench("Erreur Wikip\u00e9dia (" + topic + ") : " + (err.message || 'blocage'), false);
+speakFrench("Erreur Wikip\u00e9dia : " + (err.message || 'blocage'), false);
 }
 }
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ma\u00eetre ! Dites simplement Miku suivi de votre question.", false);
+speakFrench("Bonjour ma\u00eetre ! Version 12 pr\u00eate.", false);
 });
 document.getElementById('btnSay').addEventListener('click', () => {
 const txt = sayInput.value.trim();
@@ -767,7 +749,7 @@ if (rThumb2) { rThumb2.rotation.y = -0.22; }
 let currentVrm = null;
 let bones = {};
 let humRef = null;
-statusEl.textContent = 'Chargement de Miku...';
+statusEl.textContent = 'Chargement de Miku (v12)...';
 const loader = new GLTFLoaderCtor();
 loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
 function applyRestPose() {
@@ -971,6 +953,7 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
 
 
   </script>
