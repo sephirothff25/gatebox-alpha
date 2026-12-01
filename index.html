@@ -109,6 +109,10 @@
     let animDuration = 0;
     let beamTimers = [];
 
+    // Lecteur audio optionnel pour la vraie voix de Miku (deposez miku-beam.mp3 sur GitHub)
+    const mikuBeamAudio = new Audio('miku-beam.mp3');
+    mikuBeamAudio.preload = 'auto';
+
     function triggerAnimation(name, durationSec) {
       currentAnim = name;
       animStartTime = performance.now() / 1000;
@@ -123,7 +127,7 @@
     }
 
     // =========================================================
-    // 1. SYNTHESE VOCALE FRANCAISE FLUIDE
+    // 1. SYNTHESE VOCALE AIGUE FACON ANIME / MIKU
     // =========================================================
     function loadVoices() {
       if (!('speechSynthesis' in window)) return;
@@ -136,7 +140,7 @@
       if (!availableVoices.length) {
         const opt = document.createElement('option');
         opt.value = '-1';
-        opt.textContent = 'Voix FR';
+        opt.textContent = 'Voix Miku';
         voiceSelect.appendChild(opt);
         return;
       }
@@ -186,7 +190,7 @@
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'fr-FR';
         u.rate = rate || 1.15;
-        u.pitch = pitch || 1.18;
+        u.pitch = pitch || 1.42;
         u.volume = 1.0;
         if (chosenVoice) u.voice = chosenVoice;
         window.speechSynthesis.speak(u);
@@ -233,8 +237,8 @@
 
           const u = new SpeechSynthesisUtterance(clean);
           u.lang = 'fr-FR';
-          u.rate = 0.96;
-          u.pitch = 1.05;
+          u.rate = 1.02;
+          u.pitch = 1.38; // Timbre plus aigu et cristallin facon Miku
           u.volume = 1.0;
           if (chosenVoice) u.voice = chosenVoice;
 
@@ -242,7 +246,7 @@
           u.onend = () => {
             const lastChar = clean.slice(-1);
             const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
-            const pauseMs = isEndSentence ? 320 : 150;
+            const pauseMs = isEndSentence ? 300 : 140;
             if (currentIdx < segments.length) {
               setTimeout(speakNextSegment, pauseMs);
             } else {
@@ -267,7 +271,7 @@
     }
 
     // =========================================================
-    // 2. MUSIQUE & EFFET SONORE "1, 2, 3, READY ? MIKU MIKU BEAM!"
+    // 2. MUSIQUE & VOIX "1, 2, 3, READY ? MIKU MIKU BEAM!"
     // =========================================================
     function play123BeamAudio() {
       try {
@@ -282,31 +286,26 @@
           osc.type = type || 'triangle';
           osc.frequency.setValueAtTime(freq, t0 + start);
           gain.gain.setValueAtTime(0.001, t0 + start);
-          gain.gain.linearRampToValueAtTime(vol || 0.16, t0 + start + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t0 + start);
+gain.gain.linearRampToValueAtTime(vol || 0.16, t0 + start + 0.02);
+gain.gain.exponentialRampToValueAtTime(0.001, t0 + start + dur);
+osc.connect(gain);
+gain.connect(ctx.destination);
+osc.start(t0 + start);
 osc.stop(t0 + start + dur + 0.02);
 }
-// Temps 1 (0.0s) : "1 !"
-playNote(523.25, 0.00, 0.35, 'square', 0.12); // Do5
-// Temps 2 (0.65s) : "2 !"
-playNote(587.33, 0.65, 0.35, 'square', 0.12); // Re5
-// Temps 3 (1.30s) : "3 !"
-playNote(659.25, 1.30, 0.35, 'square', 0.13); // Mi5
-// Temps 4 (1.95s) : "Ready ?" (montee d'energie)
-playNote(783.99, 1.95, 0.25, 'sawtooth', 0.13); // Sol5
-playNote(987.77, 2.22, 0.35, 'sawtooth', 0.15); // Si5
-// Temps 5 (2.65s -> 5.1s) : "MIKU MIKU BIIIIIM !"
+playNote(523.25, 0.00, 0.35, 'square', 0.12);
+playNote(587.33, 0.65, 0.35, 'square', 0.12);
+playNote(659.25, 1.30, 0.35, 'square', 0.13);
+playNote(783.99, 1.95, 0.25, 'sawtooth', 0.13);
+playNote(987.77, 2.22, 0.35, 'sawtooth', 0.15);
 const oscBeam = ctx.createOscillator();
 const oscHarm = ctx.createOscillator();
 const gainBeam = ctx.createGain();
 oscBeam.type = 'sawtooth';
 oscHarm.type = 'sine';
-oscBeam.frequency.setValueAtTime(1046.5, t0 + 2.65); // Do6
+oscBeam.frequency.setValueAtTime(1046.5, t0 + 2.65);
 oscBeam.frequency.exponentialRampToValueAtTime(523.25, t0 + 5.10);
-oscHarm.frequency.setValueAtTime(1318.5, t0 + 2.65); // Mi6
+oscHarm.frequency.setValueAtTime(1318.5, t0 + 2.65);
 gainBeam.gain.setValueAtTime(0.001, t0 + 2.62);
 gainBeam.gain.linearRampToValueAtTime(0.22, t0 + 2.70);
 gainBeam.gain.setValueAtTime(0.18, t0 + 4.70);
@@ -320,19 +319,36 @@ oscBeam.stop(t0 + 5.20);
 oscHarm.stop(t0 + 5.20);
 } catch (e) {}
 }
+function launchFallbackVocalBeam() {
+play123BeamAudio();
+sayCue("Un !", 1.25, 1.38);
+beamTimers.push(setTimeout(() => sayCue("Deux !", 1.25, 1.44), 650));
+beamTimers.push(setTimeout(() => sayCue("Trois !", 1.25, 1.50), 1300));
+beamTimers.push(setTimeout(() => sayCue("Ready ?", 1.20, 1.55), 1950));
+beamTimers.push(setTimeout(() => sayCue("Miku Miku Biiiiiiim !", 1.05, 1.52), 2650));
+}
 function launchMikuBeam() {
 clearBeamTimers();
 stopSpeechRecognition();
 isSpeaking = true;
 awakeUntil = 0;
-// Duree totale : 5.3 secondes (0->0.65: "1", 0.65->1.30: "2", 1.30->1.95: "3", 1.95->2.65: "Ready?", 2.65->5.30: "Miku Miku Beam!")
 triggerAnimation('miku123Beam', 5.3);
-play123BeamAudio();
-sayCue("Un !", 1.25, 1.15);
-beamTimers.push(setTimeout(() => sayCue("Deux !", 1.25, 1.22), 650));
-beamTimers.push(setTimeout(() => sayCue("Trois !", 1.25, 1.28), 1300));
-beamTimers.push(setTimeout(() => sayCue("Ready ?", 1.20, 1.35), 1950));
-beamTimers.push(setTimeout(() => sayCue("Miku Miku Biiiiiiim !", 1.05, 1.32), 2650));
+// Si miku-beam.mp3 est present dans le dossier GitHub, on joue la vraie voix de Miku !
+try {
+mikuBeamAudio.currentTime = 0;
+const p = mikuBeamAudio.play();
+if (p && typeof p.then === 'function') {
+p.then(() => {
+statusEl.textContent = "1, 2, 3, Ready ? Miku Miku Biiiiim !";
+}).catch(() => {
+launchFallbackVocalBeam();
+});
+} else {
+launchFallbackVocalBeam();
+}
+} catch (e) {
+launchFallbackVocalBeam();
+}
 beamTimers.push(setTimeout(() => {
 isSpeaking = false;
 if (autoStandby) startStandbyMic();
@@ -456,7 +472,7 @@ return;
 }
 if (plain.includes('qui es-tu') || plain.includes('ton nom') || plain.includes('presente-toi')) {
 triggerAnimation('wave', 2.5);
-speakFrench("Je suis Miku, votre assistante holographique personnelle dans votre Gatebox.", false);
+speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.", false);
 return;
 }
 if (plain.includes('quelle heure') || plain === 'heure') {
@@ -485,7 +501,7 @@ document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ! Je suis pr\u00eate. Dites simplement Miku suivi de votre demande.", false);
+speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande.", false);
 });
 document.getElementById('btnBeam').addEventListener('click', () => {
 launchMikuBeam();
@@ -600,7 +616,6 @@ new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transpare
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
 scene.add(ringOuter);
-// Objets 3D du Miku Miku Beam
 const beamGroup = new THREE.Group();
 beamGroup.visible = false;
 scene.add(beamGroup);
@@ -684,29 +699,23 @@ function curlFinger(hum, fingerName, a1, a2, a3) {
 curlOneFinger(hum, 'left', fingerName, a1, a2, a3);
 curlOneFinger(hum, 'right', fingerName, a1, a2, a3);
 }
-// Fait le signe des doigts pour le decompte 1, 2, 3 sur la main droite
 function setCountFingers(hum, count) {
 if (!hum) return;
-// Main gauche ouverte et joyeuse
 curlOneFinger(hum, 'left', 'Index', 0.12, 0.15, 0.10);
 curlOneFinger(hum, 'left', 'Middle', 0.14, 0.18, 0.12);
 curlOneFinger(hum, 'left', 'Ring', 0.18, 0.22, 0.15);
 curlOneFinger(hum, 'left', 'Little', 0.22, 0.25, 0.18);
-// Index droit toujours tendu pour 1, 2, 3
 curlOneFinger(hum, 'right', 'Index', 0.02, 0.02, 0.02);
-// Majeur droit tendu pour 2 et 3
 if (count >= 2) {
 curlOneFinger(hum, 'right', 'Middle', 0.02, 0.02, 0.02);
 } else {
 curlOneFinger(hum, 'right', 'Middle', 1.35, 1.45, 1.10);
 }
-// Annulaire droit tendu pour 3
 if (count >= 3) {
 curlOneFinger(hum, 'right', 'Ring', 0.02, 0.02, 0.02);
 } else {
 curlOneFinger(hum, 'right', 'Ring', 1.40, 1.50, 1.15);
 }
-// Auriculaire replie pendant 1, 2, 3
 curlOneFinger(hum, 'right', 'Little', 1.45, 1.55, 1.20);
 }
 function relaxAllFingers(hum) {
@@ -912,7 +921,6 @@ curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 // CHOREGRAPHIE COMPLETE : 1, 2, 3, READY ? MIKU MIKU BEAM !
 if (currentAnim === 'miku123Beam') {
 beamGroup.rotation.y = currentVrm.scene.rotation.y;
-// Phase 1, 2, 3 (0.0s -> 1.95s)
 if (elapsedAnim < 1.95) {
 beamGroup.visible = false;
 const step = elapsedAnim < 0.65 ? 1 : (elapsedAnim < 1.30 ? 2 : 3);
@@ -926,7 +934,6 @@ bones.head.rotation.x = -0.05 * hop;
 if (bones.spine) {
 bones.spine.rotation.z = (step === 2 ? 0.06 : -0.06) * hop;
 }
-// Bras droit leve pres du visage pour montrer 1, 2, 3 avec les doigts
 if (bones.rUpperArm) {
 bones.rUpperArm.rotation.z = -0.15;
 bones.rUpperArm.rotation.x = -0.35;
@@ -941,7 +948,6 @@ bones.rHand.rotation.x = 0.15;
 bones.rHand.rotation.y = -0.45;
 bones.rHand.rotation.z = -0.10;
 }
-// Bras gauche sur la hanche en pose idol
 if (bones.lUpperArm) {
 bones.lUpperArm.rotation.z = -0.75;
 bones.lUpperArm.rotation.x = 0.15;
@@ -952,9 +958,7 @@ bones.lLowerArm.rotation.y = -1.35;
 setCountFingers(humRef, step);
 extraJoy = 0.75;
 mouthOpen = hop * 0.7;
-}
-// Phase "Ready ?" (1.95s -> 2.65s) : concentration de la sphere devant la poitrine
-else if (elapsedAnim < 2.65) {
+} else if (elapsedAnim < 2.65) {
 const p = (elapsedAnim - 1.95) / 0.70;
 beamGroup.visible = true;
 beamCore.visible = false;
@@ -981,9 +985,7 @@ curlFinger(humRef, 'Little', 0.10, 0.10, 0.10);
 }
 extraJoy = 0.85;
 mouthOpen = 0.65;
-}
-// Phase "MIKU MIKU BIIIIIM !" (2.65s -> 5.30s)
-else {
+} else {
 const fireP = (elapsedAnim - 2.65) / 2.65;
 beamGroup.visible = true;
 beamCore.visible = true;
