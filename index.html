@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + API REST WIKIPEDIA & METEO WTTR.IN
+    // 2. MOT-CLE "MIKU" + API REST WIKIPEDIA & METEO OPEN-METEO
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -255,38 +255,76 @@
       "La Tour Eiffel peut grandir de quinze centim\u00e8tres en \u00e9t\u00e9 \u00e0 cause de la dilatation du fer."
     ];
 
-    function normalizePlain(str) {
-      return str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-    }
-
-    function stripPunctuation(str) {
-      let out = '';
-      const bad = '?!.,;:-';
-      for (let i = 0; i < str.length; i++) {
-        if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
-      }
-      return out.trim();
-    }
-
-    function extractAfterWakeWord(rawText) {
-      const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
-      const words = rawText.trim().split(' ');
-      let found = false;
-      const keptWords = [];
-
-      for (let i = 0; i < words.length; i++) {
-        const w = words.at(i);
-        const cleanWord = stripPunctuation(w).toLowerCase();
-        if (wakeVariants.indexOf(cleanWord) !== -1) {
-          found = true;
-        } else {
-          keptWords.push(w);
-        }
-      }
-
+    const cityCoords = {
+      'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 },
+      'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
+      'marseille': { name: 'Marseille', lat: 43.2965, lon: 5.3698 },
+      'toulouse': { name: 'Toulouse', lat: 43.6047, lon: 1.4442 },
+      'nice': { name: 'Nice', lat: 43.7102, lon: 7.2620 },
+      'nantes': { name: 'Nantes', lat: 47.2184, lon: -1.5536 },
+      'strasbourg': { name: 'Strasbourg', lat: 48.5734, lon: 7.7521 },
+      'montpellier': { name: 'Montpellier', lat: 43.6108, lon: 3.8767 },
+      'bordeaux': { name: 'Bordeaux', lat: 44.8378, lon: -0.5792 },
+      'lille': { name: 'Lille', lat: 50.6292, lon: 3.0573 },
+      'rennes': { name: 'Rennes', lat: 48.1173, lon: -1.6778 },
+      'reims': { name: 'Reims', lat: 49.2583, lon: 4.0317 },
+      'toulon': { name: 'Toulon', lat: 43.1242, lon: 5.9280 },
+      'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
+      'dijon': { name: 'Dijon', lat: 47.3220, lon: 5.0415 },
+'angers': { name: 'Angers', lat: 47.4784, lon: -0.5632 },
+'nimes': { name: 'N\u00eemes', lat: 43.8367, lon: 4.3601 },
+'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.7772, lon: 3.0870 },
+'tours': { name: 'Tours', lat: 47.3941, lon: 0.6848 },
+'metz': { name: 'Metz', lat: 49.1193, lon: 6.1757 },
+'nancy': { name: 'Nancy', lat: 48.6921, lon: 6.1844 },
+'orleans': { name: 'Orl\u00e9ans', lat: 47.9029, lon: 1.9093 },
+'rouen': { name: 'Rouen', lat: 49.4432, lon: 1.0999 },
+'caen': { name: 'Caen', lat: 49.1829, lon: -0.3707 },
+'brest': { name: 'Brest', lat: 48.3904, lon: -4.4861 },
+'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 },
+'londres': { name: 'Londres', lat: 51.5074, lon: -0.1278 },
+'new york': { name: 'New York', lat: 40.7128, lon: -74.0060 },
+'bruxelles': { name: 'Bruxelles', lat: 50.8503, lon: 4.3517 },
+'geneve': { name: 'Gen\u00e8ve', lat: 46.2044, lon: 6.1432 },
+'montreal': { name: 'Montr\u00e9al', lat: 45.5017, lon: -73.5673 }
+};
+function weatherCodeToFrench(code) {
+if (code === 0) return 'ciel d\u00e9gag\u00e9';
+if (code <= 3) return 'quelques nuages';
+if (code <= 48) return 'brouillard';
+if (code <= 67) return 'pluie';
+if (code <= 77) return 'neige';
+if (code <= 82) return 'averses';
+return 'orage';
+}
+function normalizePlain(str) {
+return str
+.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g, '');
+}
+function stripPunctuation(str) {
+let out = '';
+const bad = '?!.,;:-';
+for (let i = 0; i < str.length; i++) {
+if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
+}
+return out.trim();
+}
+function extractAfterWakeWord(rawText) {
+const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
+const words = rawText.trim().split(' ');
+let found = false;
+const keptWords = [];
+for (let i = 0; i < words.length; i++) {
+const w = words.at(i);
+const cleanWord = stripPunctuation(w).toLowerCase();
+if (wakeVariants.indexOf(cleanWord) !== -1) {
+found = true;
+} else {
+keptWords.push(w);
+}
+}
 if (!found && Date.now() > awakeUntil) {
 return null;
 }
@@ -340,7 +378,6 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-// Recherche via API REST officielle Wikimedia (/api/rest_v1/page/summary/)
 async function searchWikipediaRest(topic) {
 const safeTitle = cleanTopic(topic).split(' ').join('_');
 const restUrl = 'wikipedia.org' + encodeURIComponent(safeTitle);
@@ -356,22 +393,29 @@ if (!data || !data.extract) return null;
 const sentences = data.extract.split('. ');
 return sentences.slice(0, 2).join('. ').trim();
 }
-// Météo via wttr.in (JSON direct sans géocodage préalable)
-async function getWeatherWttr(city) {
-const safeCity = (city && city.trim()) ? city.trim() : 'Paris';
-const url = 'wttr.in' + encodeURIComponent(safeCity) + '?format=j1〈=fr';
-const res = await fetch(url);
-if (!res.ok) throw new Error('Wttr HTTP ' + res.status);
-const data = await res.json();
-const curList = data ? data.current_condition : null;
-const cur = (Array.isArray(curList) && curList.length) ? curList.at(0) : null;
-if (!cur) return null;
-const temp = cur.temp_C || '?';
-const wind = cur.windspeedKmph || '?';
-const descList = cur.lang_fr || cur.weatherDesc;
-const descObj = (Array.isArray(descList) && descList.length) ? descList.at(0) : null;
-const desc = descObj ? descObj.value : '';
-return 'A ' + safeCity + ', il fait actuellement ' + temp + ' degr\u00e9s' + (desc ? ', ' + desc.toLowerCase() : '') + ', avec un vent de ' + wind + ' kilom\u00e8tres heure.';
+async function getWeatherOpenMeteo(city) {
+const cleanKey = normalizePlain(stripPunctuation(city || 'Paris')).trim() || 'paris';
+let loc = cityCoords[cleanKey] || null;
+if (!loc) {
+const geoUrl = 'open-meteo.com' + encodeURIComponent(cleanKey) + '&count=1';
+const gRes = await fetch(geoUrl);
+if (gRes.ok) {
+const gData = await gRes.json();
+const hit = (gData && gData.results && gData.results.length) ? gData.results.at(0) : null;
+if (hit) {
+loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
+}
+}
+}
+if (!loc) return null;
+const fUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current_weather=true';
+const fRes = await fetch(fUrl);
+if (!fRes.ok) throw new Error('Open-Meteo HTTP ' + fRes.status);
+const fData = await fRes.json();
+const cw = fData ? fData.current_weather : null;
+if (!cw) return null;
+const sky = weatherCodeToFrench(cw.weathercode || 0);
+return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cw.temperature) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cw.windspeed) + ' kilom\u00e8tres heure.';
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -465,7 +509,7 @@ city = parts.slice(cut + 1).join(' ');
 }
 statusEl.textContent = 'M\u00e9t\u00e9o pour ' + city + '...';
 try {
-const wReply = await getWeatherWttr(city);
+const wReply = await getWeatherOpenMeteo(city);
 if (wReply) {
 speakFrench(wReply, false);
 } else {
