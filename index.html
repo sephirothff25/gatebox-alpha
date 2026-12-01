@@ -238,7 +238,7 @@
     }
 
     // =========================================================
-    // 2. MOT-CLE "MIKU" + WIKIPEDIA OPENSEARCH & METEO OPEN-METEO
+    // 2. MOT-CLE "MIKU" + WIKIPEDIA REST & METEO MULTI-SOURCES
     // =========================================================
     const jokes = [
       "Pourquoi les plongeurs plongent-ils toujours en arri\u00e8re et jamais en avant ? Parce que sinon ils tombent dans le bateau !",
@@ -256,37 +256,37 @@
     ];
 
     const cityCoords = {
-      'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 },
-      'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
-      'marseille': { name: 'Marseille', lat: 43.2965, lon: 5.3698 },
-      'toulouse': { name: 'Toulouse', lat: 43.6047, lon: 1.4442 },
-      'nice': { name: 'Nice', lat: 43.7102, lon: 7.2620 },
-      'nantes': { name: 'Nantes', lat: 47.2184, lon: -1.5536 },
-      'strasbourg': { name: 'Strasbourg', lat: 48.5734, lon: 7.7521 },
-      'montpellier': { name: 'Montpellier', lat: 43.6108, lon: 3.8767 },
-      'bordeaux': { name: 'Bordeaux', lat: 44.8378, lon: -0.5792 },
-      'lille': { name: 'Lille', lat: 50.6292, lon: 3.0573 },
-      'rennes': { name: 'Rennes', lat: 48.1173, lon: -1.6778 },
-      'reims': { name: 'Reims', lat: 49.2583, lon: 4.0317 },
-      'toulon': { name: 'Toulon', lat: 43.1242, lon: 5.9280 },
-      'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
-'dijon': { name: 'Dijon', lat: 47.3220, lon: 5.0415 },
-'angers': { name: 'Angers', lat: 47.4784, lon: -0.5632 },
-'nimes': { name: 'N\u00eemes', lat: 43.8367, lon: 4.3601 },
-'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.7772, lon: 3.0870 },
-'tours': { name: 'Tours', lat: 47.3941, lon: 0.6848 },
-'metz': { name: 'Metz', lat: 49.1193, lon: 6.1757 },
-'nancy': { name: 'Nancy', lat: 48.6921, lon: 6.1844 },
-'orleans': { name: 'Orl\u00e9ans', lat: 47.9029, lon: 1.9093 },
-'rouen': { name: 'Rouen', lat: 49.4432, lon: 1.0999 },
-'caen': { name: 'Caen', lat: 49.1829, lon: -0.3707 },
-'brest': { name: 'Brest', lat: 48.3904, lon: -4.4861 },
-'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 },
-'londres': { name: 'Londres', lat: 51.5074, lon: -0.1278 },
-'new york': { name: 'New York', lat: 40.7128, lon: -74.0060 },
-'bruxelles': { name: 'Bruxelles', lat: 50.8503, lon: 4.3517 },
-'geneve': { name: 'Gen\u00e8ve', lat: 46.2044, lon: 6.1432 },
-'montreal': { name: 'Montr\u00e9al', lat: 45.5017, lon: -73.5673 }
+      'paris': { name: 'Paris', lat: 48.85, lon: 2.35 },
+      'lyon': { name: 'Lyon', lat: 45.76, lon: 4.83 },
+      'marseille': { name: 'Marseille', lat: 43.29, lon: 5.37 },
+      'toulouse': { name: 'Toulouse', lat: 43.60, lon: 1.44 },
+      'nice': { name: 'Nice', lat: 43.71, lon: 7.26 },
+      'nantes': { name: 'Nantes', lat: 47.22, lon: -1.55 },
+      'strasbourg': { name: 'Strasbourg', lat: 48.57, lon: 7.75 },
+      'montpellier': { name: 'Montpellier', lat: 43.61, lon: 3.88 },
+      'bordeaux': { name: 'Bordeaux', lat: 44.84, lon: -0.58 },
+      'lille': { name: 'Lille', lat: 50.63, lon: 3.06 },
+      'rennes': { name: 'Rennes', lat: 48.12, lon: -1.68 },
+      'reims': { name: 'Reims', lat: 49.26, lon: 4.03 },
+      'toulon': { name: 'Toulon', lat: 43.12, lon: 5.93 },
+      'grenoble': { name: 'Grenoble', lat: 45.19, lon: 5.72 },
+      'dijon': { name: 'Dijon', lat: 47.32, lon: 5.04 },
+'angers': { name: 'Angers', lat: 47.48, lon: -0.56 },
+'nimes': { name: 'N\u00eemes', lat: 43.84, lon: 4.36 },
+'clermont-ferrand': { name: 'Clermont-Ferrand', lat: 45.78, lon: 3.09 },
+'tours': { name: 'Tours', lat: 47.39, lon: 0.68 },
+'metz': { name: 'Metz', lat: 49.12, lon: 6.18 },
+'nancy': { name: 'Nancy', lat: 48.69, lon: 6.18 },
+'orleans': { name: 'Orl\u00e9ans', lat: 47.90, lon: 1.91 },
+'rouen': { name: 'Rouen', lat: 49.44, lon: 1.10 },
+'caen': { name: 'Caen', lat: 49.18, lon: -0.37 },
+'brest': { name: 'Brest', lat: 48.39, lon: -4.49 },
+'tokyo': { name: 'Tokyo', lat: 35.68, lon: 139.65 },
+'londres': { name: 'Londres', lat: 51.51, lon: -0.13 },
+'new york': { name: 'New York', lat: 40.71, lon: -74.01 },
+'bruxelles': { name: 'Bruxelles', lat: 50.85, lon: 4.35 },
+'geneve': { name: 'Gen\u00e8ve', lat: 46.20, lon: 6.14 },
+'montreal': { name: 'Montr\u00e9al', lat: 45.50, lon: -73.57 }
 };
 function weatherCodeToFrench(code) {
 if (code === 0) return 'ciel d\u00e9gag\u00e9';
@@ -349,6 +349,16 @@ if (s.startsWith(a)) s = s.slice(a.length).trim();
 }
 return s.trim() || text.trim() || 'France';
 }
+function toWikiTitleCase(phrase) {
+const minorWords = ['de', 'du', 'des', 'le', 'la', 'les', 'et', 'en', 'au', 'aux', 'sur', 'sous'];
+return phrase.split(' ').map((word, idx) => {
+if (!word) return '';
+if (idx > 0 && minorWords.indexOf(word.toLowerCase()) !== -1) {
+return word.toLowerCase();
+}
+return word.charAt(0).toUpperCase() + word.slice(1);
+}).join('_');
+}
 function tryCalculate(low) {
 let cleaned = low
 .split('combien font').join('')
@@ -376,40 +386,44 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
-// 1) Trouve le titre exact via OpenSearch, puis 2) lit le resume via REST v1
-async function searchWikipediaSmart(topic) {
-const query = cleanTopic(topic);
-const headers = { 'Api-User-Agent': 'GateboxMiku/1.0 (contact@example.com)' };
-let exactTitle = query;
-try {
-const openUrl = 'wikipedia.org'
-+ encodeURIComponent(query)
-+ '&limit=1&namespace=0&format=json&origin=*';
-const oRes = await fetch(openUrl, { headers: headers });
-if (oRes.ok) {
-const oData = await oRes.json();
-const titles = Array.isArray(oData) ? oData.at(1) : null;
-if (Array.isArray(titles) && titles.length && titles.at(0)) {
-exactTitle = titles.at(0);
-}
-}
-} catch (e) {}
-const slug = exactTitle.trim().split(' ').join('_');
+async function fetchSummaryBySlug(slug) {
 const restUrl = 'wikipedia.org' + encodeURIComponent(slug);
-const res = await fetch(restUrl, { headers: headers });
-if (!res.ok) {
-if (res.status === 404) return null;
-throw new Error('Wiki HTTP ' + res.status);
-}
+const res = await fetch(restUrl);
+if (!res.ok) return null;
 const data = await res.json();
 if (!data || !data.extract) return null;
 const sentences = data.extract.split('. ');
 return sentences.slice(0, 2).join('. ').trim();
 }
-async function getWeatherOpenMeteo(city) {
+async function searchWikipediaSmart(topic) {
+const query = cleanTopic(topic);
+const titleSlug = toWikiTitleCase(query);
+const directRes = await fetchSummaryBySlug(titleSlug);
+if (directRes) return directRes;
+const sentenceSlug = query.charAt(0).toUpperCase() + query.slice(1).split(' ').join('_');
+if (sentenceSlug !== titleSlug) {
+const secondRes = await fetchSummaryBySlug(sentenceSlug);
+if (secondRes) return secondRes;
+}
+const openUrl = 'wikipedia.org'
++ encodeURIComponent(query)
++ '&limit=1&namespace=0&format=json&origin=*';
+const oRes = await fetch(openUrl);
+if (oRes.ok) {
+const oData = await oRes.json();
+const titles = Array.isArray(oData) ? oData.at(1) : null;
+if (Array.isArray(titles) && titles.length && titles.at(0)) {
+const foundSlug = titles.at(0).trim().split(' ').join('_');
+return await fetchSummaryBySlug(foundSlug);
+}
+}
+return null;
+}
+async function getWeatherMultiSource(city) {
 const cleanKey = normalizePlain(stripPunctuation(city || 'Paris')).trim() || 'paris';
 let loc = cityCoords[cleanKey] || null;
 if (!loc) {
+try {
 const geoUrl = 'open-meteo.com' + encodeURIComponent(cleanKey) + '&count=1';
 const gRes = await fetch(geoUrl);
 if (gRes.ok) {
@@ -419,16 +433,30 @@ if (hit) {
 loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 }
 }
+} catch (e) {}
 }
 if (!loc) return null;
-const fUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code,wind_speed_10m';
-const fRes = await fetch(fUrl);
-if (!fRes.ok) throw new Error('Open-Meteo HTTP ' + fRes.status);
-const fData = await fRes.json();
-const cur = fData ? fData.current : null;
-if (!cur) return null;
+// 1. Source principale : Open-Meteo (parametres v1 actuels)
+try {
+const omUrl = 'open-meteo.com' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code,wind_speed_10m';
+const omRes = await fetch(omUrl);
+if (omRes.ok) {
+const omData = await omRes.json();
+const cur = omData ? omData.current : null;
+if (cur && typeof cur.temperature_2m === 'number') {
 const sky = weatherCodeToFrench(cur.weather_code || 0);
-return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cur.temperature_2m) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cur.wind_speed_10m) + ' kilom\u00e8tres heure.';
+return 'A ' + loc.name + ', il fait actuellement ' + Math.round(cur.temperature_2m) + ' degr\u00e9s, ' + sky + ', avec un vent de ' + Math.round(cur.wind_speed_10m || 0) + ' kilom\u00e8tres heure.';
+}
+}
+} catch (e) {}
+// 2. Source de secours : 7Timer! (API meteo mondiale gratuite sans cle)
+const stUrl = '7timer.info' + loc.lon + '&lat=' + loc.lat + '&ac=0&unit=metric&output=json&tzshift=0';
+const stRes = await fetch(stUrl);
+if (!stRes.ok) throw new Error('7Timer HTTP ' + stRes.status);
+const stData = await stRes.json();
+const series = (stData && Array.isArray(stData.dataseries) && stData.dataseries.length) ? stData.dataseries.at(0) : null;
+if (!series || typeof series.temp2m !== 'number') return null;
+return 'A ' + loc.name + ', la temp\u00e9rature actuelle est d'environ ' + Math.round(series.temp2m) + ' degr\u00e9s.';
 }
 async function processQuestion(rawText, fromVoice) {
 let q = rawText.trim();
@@ -522,7 +550,7 @@ city = parts.slice(cut + 1).join(' ');
 }
 statusEl.textContent = 'M\u00e9t\u00e9o pour ' + city + '...';
 try {
-const wReply = await getWeatherOpenMeteo(city);
+const wReply = await getWeatherMultiSource(city);
 if (wReply) {
 speakFrench(wReply, false);
 } else {
