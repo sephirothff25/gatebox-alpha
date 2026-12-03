@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO VIA OPEN-METEO (GEOCODAGE + PREVISIONS)
+    // 2. METEO MULTI-SOURCES (ANTI-BLOCAGE RESEAU)
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -273,38 +273,78 @@
       return "de l'orage";
     }
 
-    async function handleWeather(rawQuery) {
-      triggerAnimation('think', 2.0);
-      const city = extractCityName(rawQuery);
-      statusEl.textContent = 'Recherche meteo pour ' + city + '...';
+    async function findCoords(city) {
+      const q = encodeURIComponent(city);
 
+      // Source A : API Adresse Etat Francais (data.gouv.fr)
       try {
-        const geoUrl = 'https://open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr&format=json';
-        const geoRes = await fetch(geoUrl);
-        if (!geoRes.ok) throw new Error('Geocodage HTTP ' + geoRes.status);
-        const geoData = await geoRes.json();
-
-        if (!geoData || !Array.isArray(geoData.results) || !geoData.results.length) {
-          speakFrench("Je n'ai pas trouve la ville " + city + ".");
-          return;
+        const r = await fetch('https://data.gouv.fr' + q + '&type=municipality&limit=1');
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.features && d.features.length) {
+            const f = d.features[0];
+            return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+          }
         }
+      } catch (e) {}
 
-        const place = geoData.results[0];
-const lat = Number(place.latitude).toFixed(4);
-const lon = Number(place.longitude).toFixed(4);
-const weatherUrl = 'open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true';
-const weatherRes = await fetch(weatherUrl);
-if (!weatherRes.ok) throw new Error('Meteo HTTP ' + weatherRes.status);
-const weatherData = await weatherRes.json();
-const cur = weatherData.current_weather;
-const temp = Math.round(cur.temperature);
-const ciel = weatherCodeToText(cur.weathercode);
-triggerAnimation('nod', 2.0);
-speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
-} catch (err) {
-const msg = err && err.message ? err.message : 'erreur';
-speakFrench("Desolee, impossible d'obtenir la meteo : " + msg);
+      // Source B : Open-Meteo Geocoding
+      try {
+const r = await fetch('open-meteo.com' + q + '&count=1&language=fr&format=json');
+if (r.ok) {
+const d = await r.json();
+if (d && d.results && d.results.length) {
+return { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude };
 }
+}
+} catch (e) {}
+// Source C : Photon (Komoot)
+try {
+const r = await fetch('komoot.io' + q + '&limit=1');
+if (r.ok) {
+const d = await r.json();
+if (d && d.features && d.features.length) {
+const f = d.features[0];
+return { name: f.properties.name || city, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+}
+}
+} catch (e) {}
+return null;
+}
+async function handleWeather(rawQuery) {
+triggerAnimation('think', 2.0);
+const city = extractCityName(rawQuery);
+statusEl.textContent = 'Recherche meteo pour ' + city + '...';
+const place = await findCoords(city);
+if (!place) {
+speakFrench("Je n'ai pas trouve la ville " + city + ", ou la connexion internet est bloquee.");
+return;
+}
+const lat = Number(place.lat).toFixed(4);
+const lon = Number(place.lon).toFixed(4);
+// 1. Essai Open-Meteo
+try {
+const r1 = await fetch('open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true');
+if (r1.ok) {
+const d1 = await r1.json();
+const cur = d1.current_weather;
+triggerAnimation('nod', 2.0);
+speakFrench('A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + weatherCodeToText(cur.weathercode) + '.');
+return;
+}
+} catch (e) {}
+// 2. Secours Institut Norvegien Met.no
+try {
+const r2 = await fetch('met.no' + lat + '&lon=' + lon);
+if (r2.ok) {
+const d2 = await r2.json();
+const temp = Math.round(d2.properties.timeseries[0].data.instant.details.air_temperature);
+triggerAnimation('nod', 2.0);
+speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres.');
+return;
+}
+} catch (e) {}
+speakFrench("Votre navigateur ou bloqueur de publicite bloque l'acces aux serveurs meteo.");
 }
 // =========================================================
 // 3. MOT-CLE "MIKU" & DIALOGUE LOCAL
