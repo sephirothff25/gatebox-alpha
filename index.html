@@ -1139,7 +1139,7 @@ statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb int
 });
 }
 );
-function setVrmExpression(vrm, name1, name0, value) {
+function setVrm(vrm, name1, name0, value) {
 if (vrm.expressionManager) {
 vrm.expressionManager.setValue(name1, value);
 } else if (vrm.blendShapeProxy) {
@@ -1237,21 +1237,20 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-setVrmExpression(currentVrm, 'blink', 'Blink', blinkVal);
+setVrm(currentVrm, 'blink', 'Blink', blinkVal);
 if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
 const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
-setVrmExpression(currentVrm, 'aa', 'A', vA);
-setVrmExpression(currentVrm, 'oh', 'O', vO);
-setVrmExpression(currentVrm, 'ee', 'E', vE);
-setVrmExpression(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
+setVrm(currentVrm, 'aa', 'A', vA);
+setVrm(currentVrm, 'oh', 'O', vO);
+setVrm(currentVrm, 'ee', 'E', vE);
+setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
 } else {
-setVrmExpression(currentVrm, 'aa', 'A', 0);
-setVrm
-Expression(currentVrm, 'oh', 'O', 0);
-setVrmExpression(currentVrm, 'ee', 'E', 0);
-setVrmExpression(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
+setVrm(currentVrm, 'aa', 'A', 0);
+setVrm(currentVrm, 'oh', 'O', 0);
+setVrm(currentVrm, 'ee', 'E', 0);
+setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
 }
 currentVrm.update(dt);
 }
