@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO MULTI-SOURCES (ANTI-BLOCAGE RESEAU)
+    // 2. METEO VIA JSONP + XHR + FETCH (CONTOURNEMENT BLOCAGE)
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -259,7 +259,7 @@
         const w = words[i].replace(/^-+|-+$/g, '');
         if (w && stopWords.indexOf(w) === -1) kept.push(w);
       }
-      return kept.join(' ').trim() || 'Paris';
+      return kept.join(' ').trim() || 'paris';
     }
 
     function weatherCodeToText(code) {
@@ -273,40 +273,99 @@
       return "de l'orage";
     }
 
-    async function findCoords(city) {
-      const q = encodeURIComponent(city);
+    function loadJsonp(url, callbackParam) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'mikuCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Delai depasse'));
+        }, 6000);
 
-      // Source A : API Adresse Etat Francais (data.gouv.fr)
-      try {
-        const r = await fetch('https://data.gouv.fr' + q + '&type=municipality&limit=1');
-        if (r.ok) {
-          const d = await r.json();
-          if (d && d.features && d.features.length) {
-            const f = d.features[0];
-            return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
-          }
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
         }
-      } catch (e) {}
 
-      // Source B : Open-Meteo Geocoding
-      try {
-const r = await fetch('open-meteo.com' + q + '&count=1&language=fr&format=json');
-if (r.ok) {
-const d = await r.json();
-if (d && d.results && d.results.length) {
-return { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude };
+        window[cbName] = function(data) {
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = function() {
+cleanup();
+reject(new Error('Script bloque'));
+};
+const sep = url.indexOf('?') === -1 ? '?' : '&';
+script.src = url + sep + callbackParam + '=' + cbName;
+document.body.appendChild(script);
+});
 }
+function getJsonXHR(url) {
+return new Promise((resolve, reject) => {
+const xhr = new XMLHttpRequest();
+xhr.open('GET', url, true);
+xhr.timeout = 6000;
+xhr.onload = function() {
+if (xhr.status >= 200 && xhr.status < 300) {
+try {
+resolve(JSON.parse(xhr.responseText));
+} catch (e) {
+reject(new Error('JSON invalide'));
+}
+} else {
+reject(new Error('HTTP ' + xhr.status));
+}
+};
+xhr.onerror = function() { reject(new Error('Reseau XHR')); };
+xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
+xhr.send();
+});
+}
+async function findCoords(city) {
+const presets = {
+'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 },
+'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
+'marseille': { name: 'Marseille', lat: 43.2965, lon: 5.3698 },
+'toulouse': { name: 'Toulouse', lat: 43.6047, lon: 1.4442 },
+'nice': { name: 'Nice', lat: 43.7102, lon: 7.2620 },
+'nantes': { name: 'Nantes', lat: 47.2184, lon: -1.5536 },
+'strasbourg': { name: 'Strasbourg', lat: 48.5734, lon: 7.7521 },
+'montpellier': { name: 'Montpellier', lat: 43.6108, lon: 3.8767 },
+'bordeaux': { name: 'Bordeaux', lat: 44.8378, lon: -0.5792 },
+'lille': { name: 'Lille', lat: 50.6292, lon: 3.0573 },
+'rennes': { name: 'Rennes', lat: 48.1173, lon: -1.6778 },
+'annecy': { name: 'Annecy', lat: 45.8992, lon: 6.1294 },
+'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
+'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
+};
+if (presets[city]) return presets[city];
+const q = encodeURIComponent(city);
+// 1. JSONP Nominatim (contourne fetch/CORS)
+try {
+const nom = await loadJsonp('openstreetmap.org' + q + '&format=json&limit=1', 'json_callback');
+if (Array.isArray(nom) && nom.length) {
+return {
+name: (nom[0].display_name || city).split(',')[0],
+lat: parseFloat(nom[0].lat),
+lon: parseFloat(nom[0].lon)
+};
 }
 } catch (e) {}
-// Source C : Photon (Komoot)
+// 2. XHR API Adresse Etat Francais
 try {
-const r = await fetch('komoot.io' + q + '&limit=1');
-if (r.ok) {
-const d = await r.json();
+const d = await getJsonXHR('data.gouv.fr' + q + '&type=municipality&limit=1');
 if (d && d.features && d.features.length) {
 const f = d.features[0];
-return { name: f.properties.name || city, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
 }
+} catch (e) {}
+// 3. XHR Open-Meteo Geocoding
+try {
+const d = await getJsonXHR('open-meteo.com' + q + '&count=1&language=fr&format=json');
+if (d && d.results && d.results.length) {
+return { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude };
 }
 } catch (e) {}
 return null;
@@ -317,34 +376,20 @@ const city = extractCityName(rawQuery);
 statusEl.textContent = 'Recherche meteo pour ' + city + '...';
 const place = await findCoords(city);
 if (!place) {
-speakFrench("Je n'ai pas trouve la ville " + city + ", ou la connexion internet est bloquee.");
+speakFrench("Je n'ai pas trouve la ville " + city + ".");
 return;
 }
 const lat = Number(place.lat).toFixed(4);
 const lon = Number(place.lon).toFixed(4);
-// 1. Essai Open-Meteo
 try {
-const r1 = await fetch('open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true');
-if (r1.ok) {
-const d1 = await r1.json();
-const cur = d1.current_weather;
+const wData = await getJsonXHR('open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true');
+const cur = wData.current_weather;
 triggerAnimation('nod', 2.0);
 speakFrench('A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + weatherCodeToText(cur.weathercode) + '.');
-return;
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
+speakFrench('Erreur meteo : ' + msg);
 }
-} catch (e) {}
-// 2. Secours Institut Norvegien Met.no
-try {
-const r2 = await fetch('met.no' + lat + '&lon=' + lon);
-if (r2.ok) {
-const d2 = await r2.json();
-const temp = Math.round(d2.properties.timeseries[0].data.instant.details.air_temperature);
-triggerAnimation('nod', 2.0);
-speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres.');
-return;
-}
-} catch (e) {}
-speakFrench("Votre navigateur ou bloqueur de publicite bloque l'acces aux serveurs meteo.");
 }
 // =========================================================
 // 3. MOT-CLE "MIKU" & DIALOGUE LOCAL
