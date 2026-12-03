@@ -44,21 +44,25 @@
       position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
       z-index: 48;
       display: none; align-items: center; gap: 8px;
-      background: rgba(0, 22, 42, 0.92);
+      background: rgba(0, 22, 42, 0.94);
       border: 1px solid #00d9ff;
       border-radius: 12px; padding: 6px 10px;
       max-width: 94%;
     }
     #ytBar.show { display: flex; }
     #ytFrameWrap {
-      width: 96px; height: 54px;
+      width: 112px; height: 63px;
       border-radius: 6px; overflow: hidden;
       border: 1px solid #00d9ff;
       flex-shrink: 0;
+      background: #000000;
+    }
+    #ytFrameWrap iframe {
+      width: 100%; height: 100%; border: 0;
     }
     #ytLabel {
       font-size: 12px; color: #b8ecff;
-      max-width: 140px; overflow: hidden;
+      max-width: 130px; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap;
     }
 
@@ -88,7 +92,7 @@
   </div>
 
   <div id="ytBar">
-    <div id="ytFrameWrap"><div id="ytPlayer"></div></div>
+    <div id="ytFrameWrap"></div>
     <div id="ytLabel">YouTube</div>
     <button id="btnYtPause" type="button">Pause</button>
     <button id="btnYtStop" type="button">Stop</button>
@@ -122,6 +126,7 @@
     const btnAuto = document.getElementById('btnAuto');
 
     const ytBar = document.getElementById('ytBar');
+    const ytFrameWrap = document.getElementById('ytFrameWrap');
     const ytLabel = document.getElementById('ytLabel');
     const btnYtPause = document.getElementById('btnYtPause');
     const btnYtStop = document.getElementById('btnYtStop');
@@ -297,9 +302,9 @@
     function getJsonXHR(url) {
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-        xhr.timeout = 8000;
-        xhr.onload = function() {
+xhr.open('GET', url, true);
+xhr.timeout = 8000;
+xhr.onload = function() {
 if (xhr.status >= 200 && xhr.status < 300) {
 try {
 resolve(JSON.parse(xhr.responseText));
@@ -316,12 +321,8 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTEUR AUDIO/VIDEO YOUTUBE OFFICIEL
+// 3. LECTEUR YOUTUBE FIABLE (LIEN DIRECT & RECHERCHE)
 // =========================================================
-let ytPlayer = null;
-let ytApiReady = false;
-let pendingVideoId = null;
-let pendingVideoTitle = '';
 const mikuTracks = [
 { keys: ['world is mine'], id: 'NY__VTIUsiU', title: 'World is Mine - Hatsune Miku' },
 { keys: ['ievan polkka', 'poireau', 'leek'], id: 'widZEAJc0QM', title: 'Ievan Polkka - Hatsune Miku' },
@@ -331,22 +332,6 @@ const mikuTracks = [
 { keys: ['tell your world'], id: 'PqJNc9KVIZE', title: 'Tell Your World - Hatsune Miku' },
 { keys: ['miku', 'chanson', 'musique'], id: 'NocXEghZkQQ', title: 'Miku - Anamanaguchi feat. Hatsune Miku' }
 ];
-function loadYouTubeApi() {
-if (document.getElementById('ytApiScript')) return;
-const tag = document.createElement('script');
-tag.id = 'ytApiScript';
-tag.src = ['https:/', 'youtube.com', 'iframe_api'].join('/');
-document.head.appendChild(tag);
-}
-window.onYouTubeIframeAPIReady = function() {
-ytApiReady = true;
-if (pendingVideoId) {
-const vid = pendingVideoId;
-const ttl = pendingVideoTitle;
-pendingVideoId = null;
-startYouTubeVideo(vid, ttl);
-}
-};
 function isValidYtId(s) {
 if (!s || s.length !== 11) return false;
 const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
@@ -368,108 +353,80 @@ if (isValidYtId(cand)) return cand;
 }
 return null;
 }
-function startYouTubeVideo(videoId, labelText) {
+function sendYtCommand(funcName) {
+const iframe = ytFrameWrap.querySelector('iframe');
+if (!iframe || !iframe.contentWindow) return;
+iframe.contentWindow.postMessage(
+JSON.stringify({ event: 'command', func: funcName, args: [] }),
+'*'
+);
+}
+function mountYouTubeIframe(embedUrl, labelText) {
+ytFrameWrap.innerHTML = '';
+const iframe = document.createElement('iframe');
+iframe.src = embedUrl;
+iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+iframe.allowFullscreen = true;
+ytFrameWrap.appendChild(iframe);
 ytBar.classList.add('show');
 ytLabel.textContent = labelText || 'Lecture YouTube';
 btnYtPause.textContent = 'Pause';
-if (!ytApiReady) {
-pendingVideoId = videoId;
-pendingVideoTitle = labelText;
-loadYouTubeApi();
-return;
-}
-if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-ytPlayer.loadVideoById(videoId);
 isMusicPlaying = true;
-return;
 }
-ytPlayer = new YT.Player('ytPlayer', {
-height: '54',
-width: '96',
-videoId: videoId,
-playerVars: {
+function startYouTubeById(videoId, labelText) {
+const url = buildApiUrl(['www', 'youtube', 'com'], 'embed/' + videoId, {
 autoplay: 1,
-controls: 0,
-rel: 0,
-playsinline: 1
-},
-events: {
-onReady: function(ev) {
-ev.target.playVideo();
-isMusicPlaying = true;
-},
-onStateChange: function(ev) {
-if (ev.data === YT.PlayerState.PLAYING) {
-isMusicPlaying = true;
-btnYtPause.textContent = 'Pause';
-} else if (ev.data === YT.PlayerState.PAUSED) {
-isMusicPlaying = false;
-btnYtPause.textContent = 'Lire';
-} else if (ev.data === YT.PlayerState.ENDED) {
-isMusicPlaying = false;
-btnYtPause.textContent = 'Lire';
-}
-}
-}
+enablejsapi: 1,
+playsinline: 1,
+rel: 0
 });
+mountYouTubeIframe(url, labelText);
 }
-function pauseOrResumeYouTube() {
-if (!ytPlayer || typeof ytPlayer.getPlayerState !== 'function') return;
-const state = ytPlayer.getPlayerState();
-if (state === YT.PlayerState.PLAYING) {
-ytPlayer.pauseVideo();
+function startYouTubeBySearch(searchQuery) {
+const url = buildApiUrl(['www', 'youtube', 'com'], 'embed', {
+listType: 'search',
+list: searchQuery,
+autoplay: 1,
+enablejsapi: 1,
+playsinline: 1,
+rel: 0
+});
+mountYouTubeIframe(url, searchQuery);
+}
+function pauseYouTube() {
+sendYtCommand('pauseVideo');
 isMusicPlaying = false;
 btnYtPause.textContent = 'Lire';
-} else {
-ytPlayer.playVideo();
+}
+function resumeYouTube() {
+sendYtCommand('playVideo');
 isMusicPlaying = true;
 btnYtPause.textContent = 'Pause';
-}
 }
 function stopYouTube() {
-if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
-try { ytPlayer.stopVideo(); } catch (e) {}
-}
+sendYtCommand('stopVideo');
+ytFrameWrap.innerHTML = '';
 isMusicPlaying = false;
 ytBar.classList.remove('show');
 }
-btnYtPause.addEventListener('click', pauseOrResumeYouTube);
+btnYtPause.addEventListener('click', () => {
+if (isMusicPlaying) {
+pauseYouTube();
+statusEl.textContent = 'Musique en pause';
+} else {
+resumeYouTube();
+statusEl.textContent = 'Lecture en cours';
+}
+});
 btnYtStop.addEventListener('click', () => {
 stopYouTube();
 statusEl.textContent = 'Lecture YouTube arretee';
 });
-async function searchYouTubePublic(query) {
-const pipedHosts = [
-['pipedapi', 'kavin', 'rocks'],
-['pipedapi', 'adminforge', 'de'],
-['api', 'piped', 'yt']
-];
-for (let i = 0; i < pipedHosts.length; i++) {
-try {
-const url = buildApiUrl(pipedHosts[i], 'search', {
-q: query,
-filter: 'music_songs'
-});
-const data = await getJsonXHR(url);
-const items = (data && Array.isArray(data.items)) ? data.items : [];
-for (let j = 0; j < items.length; j++) {
-const it = items[j];
-if (it && it.url) {
-const id = extractYouTubeId(it.url);
-if (id) {
-return { id: id, title: it.title || query };
-}
-}
-}
-} catch (e) {}
-}
-return null;
-}
-async function handleYouTubeCommand(rawQuery) {
+function handleYouTubeCommand(rawQuery) {
 const directId = extractYouTubeId(rawQuery);
 if (directId) {
 triggerAnimation('happyJump', 2.2);
-startYouTubeVideo(directId, 'Video YouTube');
+startYouTubeById(directId, 'Video YouTube');
 speakFrench("Je lance la lecture de votre video YouTube !");
 return;
 }
@@ -484,23 +441,16 @@ const tr = mikuTracks[i];
 for (let k = 0; k < tr.keys.length; k++) {
 if (plainSong.includes(tr.keys[k]) || plain.includes(tr.keys[k])) {
 triggerAnimation('happyJump', 2.4);
-startYouTubeVideo(tr.id, tr.title);
+startYouTubeById(tr.id, tr.title);
 speakFrench("C'est parti pour " + tr.title + " !");
 return;
 }
 }
 }
 const searchTerm = songQuery || 'Hatsune Miku';
-statusEl.textContent = 'Recherche YouTube : ' + searchTerm + '...';
-triggerAnimation('think', 2.0);
-const found = await searchYouTubePublic(searchTerm);
-if (found) {
 triggerAnimation('happyJump', 2.4);
-startYouTubeVideo(found.id, found.title);
-speakFrench("Je lance " + found.title + ".");
-} else {
-speakFrench("Je n'ai pas pu lancer la recherche par titre. Collez directement le lien YouTube dans la barre en haut !");
-}
+startYouTubeBySearch(searchTerm);
+speakFrench("Je lance " + searchTerm + " sur YouTube.");
 }
 // =========================================================
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
@@ -829,28 +779,24 @@ q = extracted;
 awakeUntil = 0;
 const low = q.toLowerCase();
 const plain = normalizePlain(q);
-if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique')) {
-handleYouTubeCommand(q);
-return;
-}
-if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique')) {
+if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
 stopYouTube();
 triggerAnimation('nod', 1.6);
 speakFrench("J'ai arrete la musique.");
 return;
 }
-if (plain === 'pause' || plain.includes('mets en pause')) {
-if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-isMusicPlaying = false;
-btnYtPause.textContent = 'Lire';
+if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) {
+pauseYouTube();
 statusEl.textContent = 'Musique en pause';
 return;
 }
-if (plain === 'reprends' || plain === 'lecture' || plain === 'play') {
-if (ytPlayer && typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
-isMusicPlaying = true;
-btnYtPause.textContent = 'Pause';
+if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) {
+resumeYouTube();
 statusEl.textContent = 'Reprise de la lecture';
+return;
+}
+if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique')) {
+handleYouTubeCommand(q);
 return;
 }
 if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
@@ -913,7 +859,6 @@ triggerAnimation('nod', 2.0);
 const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply);
 }
-loadYouTubeApi();
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
@@ -1303,7 +1248,8 @@ setVrmExpression(currentVrm, 'ee', 'E', vE);
 setVrmExpression(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
 } else {
 setVrmExpression(currentVrm, 'aa', 'A', 0);
-setVrmExpression(currentVrm, 'oh', 'O', 0);
+setVrm
+Expression(currentVrm, 'oh', 'O', 0);
 setVrmExpression(currentVrm, 'ee', 'E', 0);
 setVrmExpression(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
 }
