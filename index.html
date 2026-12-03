@@ -237,8 +237,19 @@
     }
 
     // =========================================================
-    // 2. METEO VIA OPEN-METEO (CURRENT + HOURLY FALLBACK)
+    // 2. METEO VIA URLS CONSTRUITES PROPREMENT (ANTI-COUPURE)
     // =========================================================
+    function buildApiUrl(host, path, paramsObj) {
+      const base = ['https:/', host, path].join('/');
+      const usp = new URLSearchParams();
+      for (const k in paramsObj) {
+        if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
+          usp.set(k, String(paramsObj[k]));
+        }
+      }
+      return base + String.fromCharCode(63) + usp.toString();
+    }
+
     function extractCityName(rawQuery) {
       const plain = rawQuery
         .toLowerCase()
@@ -277,21 +288,21 @@
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('GET', url, true);
-        xhr.timeout = 7000;
+        xhr.timeout = 8000;
         xhr.onload = function() {
           if (xhr.status >= 200 && xhr.status < 300) {
             try {
               resolve(JSON.parse(xhr.responseText));
-            } catch (e) {
-              reject(new Error('JSON invalide'));
-            }
-          } else {
-            reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
-          }
-        };
-        xhr.onerror = function() { reject(new Error('Reseau XHR')); };
-        xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
-        xhr.send();
+} catch (e) {
+reject(new Error('JSON invalide'));
+}
+} else {
+reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+}
+};
+xhr.onerror = function() { reject(new Error('Reseau XHR')); };
+xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
+xhr.send();
 });
 }
 async function findCoords(city) {
@@ -312,28 +323,54 @@ const presets = {
 'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
 };
 if (presets[city]) return presets[city];
-const q = encodeURIComponent(city);
 // 1. Base Adresse Nationale (communes de France)
 try {
-const d = await getJsonXHR('data.gouv.fr' + q + '&type=municipality&limit=1');
-if (d && d.features && d.features.length) {
-const f = d.features[0];
-return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+const u1 = buildApiUrl('api-adresse.data.gouv.fr', 'search/', {
+q: city,
+type: 'municipality',
+limit: 1
+});
+const d1 = await getJsonXHR(u1);
+if (d1 && d1.features && d1.features.length) {
+const f = d1.features[0];
+return {
+name: f.properties.city || f.properties.name,
+lat: f.geometry.coordinates[1],
+lon: f.geometry.coordinates[0]
+};
 }
 } catch (e) {}
 // 2. Open-Meteo Geocoding (monde)
 try {
-const d = await getJsonXHR('open-meteo.com' + q + '&count=1&language=fr&format=json');
-if (d && d.results && d.results.length) {
-return { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude };
+const u2 = buildApiUrl('open-meteo.com', 'v1/search', {
+name: city,
+count: 1,
+language: 'fr',
+format: 'json'
+});
+const d2 = await getJsonXHR(u2);
+if (d2 && d2.results && d2.results.length) {
+return {
+name: d2.results[0].name,
+lat: d2.results[0].latitude,
+lon: d2.results[0].longitude
+};
 }
 } catch (e) {}
 // 3. Photon (Komoot)
 try {
-const d = await getJsonXHR('komoot.io' + q + '&limit=1');
-if (d && d.features && d.features.length) {
-const f = d.features[0];
-return { name: f.properties.name || city, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+const u3 = buildApiUrl('photon.komoot.io', 'api/', {
+q: city,
+limit: 1
+});
+const d3 = await getJsonXHR(u3);
+if (d3 && d3.features && d3.features.length) {
+const f = d3.features[0];
+return {
+name: f.properties.name || city,
+lat: f.geometry.coordinates[1],
+lon: f.geometry.coordinates[0]
+};
 }
 } catch (e) {}
 return null;
@@ -350,7 +387,11 @@ return;
 const lat = Number(place.lat).toFixed(4);
 const lon = Number(place.lon).toFixed(4);
 try {
-const wUrl = 'open-meteo.com' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code';
+const wUrl = buildApiUrl('open-meteo.com', 'v1/forecast', {
+latitude: lat,
+longitude: lon,
+current: 'temperature_2m,weather_code'
+});
 const wData = await getJsonXHR(wUrl);
 if (wData && wData.current && typeof wData.current.temperature_2m === 'number') {
 const temp = Math.round(wData.current.temperature_2m);
@@ -359,18 +400,9 @@ triggerAnimation('nod', 2.0);
 speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 return;
 }
-} catch (e1) {
-try {
-const wUrl2 = 'open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true';
-const wData2 = await getJsonXHR(wUrl2);
-const cur = wData2.current_weather;
-triggerAnimation('nod', 2.0);
-speakFrench('A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + weatherCodeToText(cur.weathercode) + '.');
-return;
-} catch (e2) {
-const msg = e2 && e2.message ? e2.message : 'erreur';
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
 speakFrench('Erreur meteo : ' + msg);
-}
 }
 }
 // =========================================================
