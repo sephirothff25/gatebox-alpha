@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. GEOCODAGE COMMUNES FRANCE (API GOUV) + MONDE & METEO
+    // 2. GEOCODAGE COMMUNES FRANCE + MONDE & METEO
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -277,16 +277,68 @@
         'bordeaux': { name: 'Bordeaux', latitude: 44.8378, longitude: -0.5792 },
         'lille': { name: 'Lille', latitude: 50.6292, longitude: 3.0573 },
         'rennes': { name: 'Rennes', latitude: 48.1173, longitude: -1.6778 },
-        'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
-        'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
-        'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
+        'reims': { name: 'Reims', latitude: 49.2583, longitude: 4.0317 },
+        'toulon': { name: 'Toulon', latitude: 43.1242, longitude: 5.9280 },
+        'saint-etienne': { name: 'Saint-Etienne', latitude: 45.4397, longitude: 4.3872 },
+'saint etienne': { name: 'Saint-Etienne', latitude: 45.4397, longitude: 4.3872 },
+'le havre': { name: 'Le Havre', latitude: 49.4944, longitude: 0.1079 },
+'havre': { name: 'Le Havre', latitude: 49.4944, longitude: 0.1079 },
+'grenoble': { name: 'Grenoble', latitude: 45.1885, longitude: 5.7245 },
+'dijon': { name: 'Dijon', latitude: 47.3220, longitude: 5.0415 },
+'angers': { name: 'Angers', latitude: 47.4784, longitude: -0.5632 },
+'nimes': { name: 'Nimes', latitude: 43.8367, longitude: 4.3601 },
+'villeurbanne': { name: 'Villeurbanne', latitude: 45.7719, longitude: 4.8902 },
+'clermont-ferrand': { name: 'Clermont-Ferrand', latitude: 45.7772, longitude: 3.0870 },
+'clermont ferrand': { name: 'Clermont-Ferrand', latitude: 45.7772, longitude: 3.0870 },
+'le mans': { name: 'Le Mans', latitude: 48.0061, longitude: 0.1996 },
+'mans': { name: 'Le Mans', latitude: 48.0061, longitude: 0.1996 },
+'aix-en-provence': { name: 'Aix-en-Provence', latitude: 43.5297, longitude: 5.4474 },
+'aix en provence': { name: 'Aix-en-Provence', latitude: 43.5297, longitude: 5.4474 },
+'brest': { name: 'Brest', latitude: 48.3904, longitude: -4.4861 },
+'tours': { name: 'Tours', latitude: 47.3941, longitude: 0.6848 },
+'amiens': { name: 'Amiens', latitude: 49.8941, longitude: 2.2958 },
+'limoges': { name: 'Limoges', latitude: 45.8336, longitude: 1.2611 },
+'annecy': { name: 'Annecy', latitude: 45.8992, longitude: 6.1294 },
+'perpignan': { name: 'Perpignan', latitude: 42.6887, longitude: 2.8948 },
+'besancon': { name: 'Besancon', latitude: 47.2378, longitude: 6.0241 },
+'metz': { name: 'Metz', latitude: 49.1193, longitude: 6.1757 },
+'orleans': { name: 'Orleans', latitude: 47.9029, longitude: 1.9093 },
+'rouen': { name: 'Rouen', latitude: 49.4432, longitude: 1.0999 },
+'mulhouse': { name: 'Mulhouse', latitude: 47.7508, longitude: 7.3359 },
+'caen': { name: 'Caen', latitude: 49.1829, longitude: -0.3707 },
+'nancy': { name: 'Nancy', latitude: 48.6921, longitude: 6.1844 },
+'avignon': { name: 'Avignon', latitude: 43.9493, longitude: 4.8055 },
+'poitiers': { name: 'Poitiers', latitude: 46.5802, longitude: 0.3404 },
+'pau': { name: 'Pau', latitude: 43.2951, longitude: -0.3708 },
+'la rochelle': { name: 'La Rochelle', latitude: 46.1603, longitude: -1.1511 },
+'rochelle': { name: 'La Rochelle', latitude: 46.1603, longitude: -1.1511 },
+'calais': { name: 'Calais', latitude: 50.9513, longitude: 1.8587 },
+'cannes': { name: 'Cannes', latitude: 43.5528, longitude: 7.0174 },
+'antibes': { name: 'Antibes', latitude: 43.5804, longitude: 7.1251 },
+'saint-malo': { name: 'Saint-Malo', latitude: 48.6493, longitude: -2.0257 },
+'saint malo': { name: 'Saint-Malo', latitude: 48.6493, longitude: -2.0257 },
+'chamonix': { name: 'Chamonix', latitude: 45.9237, longitude: 6.8694 },
+'biarritz': { name: 'Biarritz', latitude: 43.4832, longitude: -1.5586 },
+'ajaccio': { name: 'Ajaccio', latitude: 41.9192, longitude: 8.7386 },
+'bastia': { name: 'Bastia', latitude: 42.6973, longitude: 9.4509 },
+'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
+'kyoto': { name: 'Kyoto', latitude: 35.0116, longitude: 135.7681 },
+'osaka': { name: 'Osaka', latitude: 34.6937, longitude: 135.5023 },
+'seoul': { name: 'Seoul', latitude: 37.5665, longitude: 126.9780 },
+'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
+'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
 'bruxelles': { name: 'Bruxelles', latitude: 50.8503, longitude: 4.3517 },
 'geneve': { name: 'Geneve', latitude: 46.2044, longitude: 6.1432 },
-'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 }
+'lausanne': { name: 'Lausanne', latitude: 46.5197, longitude: 6.6323 },
+'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 },
+'madrid': { name: 'Madrid', latitude: 40.4168, longitude: -3.7038 },
+'barcelone': { name: 'Barcelone', latitude: 41.3851, longitude: 2.1734 },
+'rome': { name: 'Rome', latitude: 41.9028, longitude: 12.4964 },
+'berlin': { name: 'Berlin', latitude: 52.5200, longitude: 13.4050 }
 };
 if (presetCities[city]) return { place: presetCities[city], diag: '' };
 const errors = [];
-// 1. API officielle des 35 000 communes de France (geo.api.gouv.fr)
+// 1. API officielle communes de France
 try {
 const gouvUrl = 'api.gouv.fr' +
 encodeURIComponent(city) +
@@ -308,9 +360,9 @@ diag: ''
 errors.push('Gouv:' + gRes.status);
 }
 } catch (e) {
-errors.push('Gouv:err');
+errors.push('Gouv:bloque');
 }
-// 2. Photon (Komoot) pour les villes etrangeres
+// 2. Photon (Komoot)
 try {
 const phRes = await fetch(
 'komoot.io' +
@@ -335,7 +387,7 @@ return { place: { name: label, latitude: lat, longitude: lon }, diag: '' };
 errors.push('Photon:' + phRes.status);
 }
 } catch (e) {
-errors.push('Photon:err');
+errors.push('Photon:bloque');
 }
 // 3. Open-Meteo Geocoding
 try {
@@ -361,7 +413,7 @@ diag: ''
 errors.push('OM:' + geoRes.status);
 }
 } catch (e) {
-errors.push('OM:err');
+errors.push('OM:bloque');
 }
 return { place: null, diag: errors.join(', ') };
 }
@@ -372,11 +424,11 @@ const url = 'open-meteo.com' + lat +
 '&longitude=' + lon +
 '&current_weather=true';
 const res = await fetch(url);
-if (!res.ok) throw new Error('OpenMeteo HTTP ' + res.status);
+if (!res.ok) throw new Error('OpenMeteo ' + res.status);
 const data = await res.json();
 const cur = data.current_weather;
 if (!cur || typeof cur.temperature !== 'number') {
-throw new Error('OpenMeteo format invalide');
+throw new Error('OpenMeteo invalide');
 }
 const code = cur.weathercode;
 let ciel = 'un ciel degage';
@@ -394,14 +446,14 @@ const lat = place.latitude.toFixed(4);
 const lon = place.longitude.toFixed(4);
 const url = 'met.no' + lat + '&lon=' + lon;
 const res = await fetch(url);
-if (!res.ok) throw new Error('MetNorway HTTP ' + res.status);
+if (!res.ok) throw new Error('MetNorway ' + res.status);
 const data = await res.json();
 const ts = data && data.properties && Array.isArray(data.properties.timeseries)
 ? data.properties.timeseries[0]
 : null;
 const instant = ts && ts.data && ts.data.instant ? ts.data.instant.details : null;
 if (!instant || typeof instant.air_temperature !== 'number') {
-throw new Error('MetNorway format invalide');
+throw new Error('MetNorway invalide');
 }
 const temp = Math.round(instant.air_temperature);
 const sym = (ts.data.next_1_hours && ts.data.next_1_hours.summary && ts.data.next_1_hours.summary.symbol_code) || '';
@@ -421,9 +473,9 @@ statusEl.textContent = 'Recherche meteo pour ' + city + '...';
 const found = await findCityCoordinates(city);
 const place = found ? found.place : null;
 if (!place || isNaN(place.latitude) || isNaN(place.longitude)) {
-const extra = found && found.diag ? ' (' + found.diag + ')' : '';
-speakFrench("Je n'ai pas trouve la ville " + city + " pour la meteo.");
-statusEl.textContent = "Ville introuvable : " + city + extra;
+const extra = found && found.diag ? ' [' + found.diag + ']' : '';
+speakFrench("Je n'ai pas trouve la ville " + city + ".");
+statusEl.textContent = 'Ville introuvable : ' + city + extra;
 return;
 }
 try {
@@ -438,9 +490,9 @@ triggerAnimation('nod', 2.0);
 speakFrench(sentence2);
 return;
 } catch (e2) {
-const msg = (e2 && e2.message) ? e2.message : 'service indisponible';
-statusEl.textContent = 'Erreur meteo : ' + msg;
-speakFrench('Erreur meteo : ' + msg);
+const msg = (e2 && e2.message) ? e2.message : '404';
+speakFrench("Votre navigateur bloque l'acces internet pour la meteo.");
+statusEl.textContent = 'Acces externe bloque (' + msg + ') - Ouvrez la page dans Chrome';
 }
 }
 }
