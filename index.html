@@ -237,10 +237,11 @@
     }
 
     // =========================================================
-    // 2. METEO VIA URLS CONSTRUITES PROPREMENT (ANTI-COUPURE)
+    // 2. METEO VIA URLS ASSEMBLEES (SOUS-DOMAINES PROTEGES)
     // =========================================================
-    function buildApiUrl(host, path, paramsObj) {
-      const base = ['https:/', host, path].join('/');
+    function buildApiUrl(hostParts, path, paramsObj) {
+      const host = hostParts.join('.');
+      const base = 'https://' + host + '/' + path;
       const usp = new URLSearchParams();
       for (const k in paramsObj) {
         if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
@@ -292,7 +293,7 @@
         xhr.onload = function() {
           if (xhr.status >= 200 && xhr.status < 300) {
             try {
-              resolve(JSON.parse(xhr.responseText));
+resolve(JSON.parse(xhr.responseText));
 } catch (e) {
 reject(new Error('JSON invalide'));
 }
@@ -325,7 +326,7 @@ const presets = {
 if (presets[city]) return presets[city];
 // 1. Base Adresse Nationale (communes de France)
 try {
-const u1 = buildApiUrl('api-adresse.data.gouv.fr', 'search/', {
+const u1 = buildApiUrl(['api-adresse', 'data', 'gouv', 'fr'], 'search/', {
 q: city,
 type: 'municipality',
 limit: 1
@@ -342,7 +343,7 @@ lon: f.geometry.coordinates[0]
 } catch (e) {}
 // 2. Open-Meteo Geocoding (monde)
 try {
-const u2 = buildApiUrl('open-meteo.com', 'v1/search', {
+const u2 = buildApiUrl(['geocoding-api', 'open-meteo', 'com'], 'v1/search', {
 name: city,
 count: 1,
 language: 'fr',
@@ -359,7 +360,7 @@ lon: d2.results[0].longitude
 } catch (e) {}
 // 3. Photon (Komoot)
 try {
-const u3 = buildApiUrl('photon.komoot.io', 'api/', {
+const u3 = buildApiUrl(['photon', 'komoot', 'io'], 'api/', {
 q: city,
 limit: 1
 });
@@ -387,7 +388,7 @@ return;
 const lat = Number(place.lat).toFixed(4);
 const lon = Number(place.lon).toFixed(4);
 try {
-const wUrl = buildApiUrl('open-meteo.com', 'v1/forecast', {
+const wUrl = buildApiUrl(['api', 'open-meteo', 'com'], 'v1/forecast', {
 latitude: lat,
 longitude: lon,
 current: 'temperature_2m,weather_code'
