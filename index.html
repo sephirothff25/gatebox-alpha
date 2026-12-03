@@ -39,7 +39,6 @@
     }
     button.active { background: #00d9ff; color: #000000; }
 
-    /* Carte Meteo style Google */
     #weatherCard {
       position: fixed;
       bottom: 64px;
@@ -78,8 +77,8 @@
       margin-bottom: 10px;
     }
     .wc-temp-box { display: flex; align-items: center; gap: 10px; }
-    .wc-icon { font-size: 36px; line-height: 1; }
-    .wc-temp { font-size: 38px; font-weight: 700; line-height: 1; }
+    .wc-icon { font-size: 34px; line-height: 1; }
+    .wc-temp { font-size: 36px; font-weight: 700; line-height: 1; }
     .wc-details {
       text-align: right;
       font-size: 12px;
@@ -131,13 +130,13 @@
 
   <div id="weatherCard">
     <div class="wc-header">
-      <span class="wc-city" id="wcCity">Météo</span>
-      <button type="button" class="wc-close" id="wcClose">✕</button>
+      <span class="wc-city" id="wcCity">M\u00e9t\u00e9o</span>
+      <button type="button" class="wc-close" id="wcClose">X</button>
     </div>
     <div class="wc-main">
       <div class="wc-temp-box">
-        <span class="wc-icon" id="wcIcon">☀️</span>
-        <span class="wc-temp" id="wcTemp">--°</span>
+        <span class="wc-icon" id="wcIcon"></span>
+        <span class="wc-temp" id="wcTemp">--</span>
       </div>
       <div class="wc-details" id="wcDetails"></div>
     </div>
@@ -305,8 +304,8 @@
           u.onstart = () => { isSpeaking = true; };
           u.onend = () => {
             const lastChar = clean.slice(-1);
-const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
-const pauseMs = isEndSentence ? 300 : 140;
+            const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
+            const pauseMs = isEndSentence ? 300 : 140;
 if (currentIdx < segments.length) {
 setTimeout(speakNextSegment, pauseMs);
 } else {
@@ -329,8 +328,22 @@ isSpeaking = false;
 }
 }
 // =========================================================
-// 2. METEO FACON GOOGLE (CARTE VISUELLE + GPS + PREVISIONS)
+// 2. OUTILS TEXTE & METEO FACON GOOGLE
 // =========================================================
+function normalizePlain(str) {
+return str
+.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g, '');
+}
+function stripPunctuation(str) {
+let out = '';
+const bad = '?!.,;:-';
+for (let i = 0; i < str.length; i++) {
+if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
+}
+return out.trim();
+}
 const knownCities = {
 'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 },
 'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
@@ -348,11 +361,11 @@ const knownCities = {
 'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
 'dijon': { name: 'Dijon', lat: 47.3220, lon: 5.0415 },
 'angers': { name: 'Angers', lat: 47.4784, lon: -0.5632 },
-'nimes': { name: 'Nîmes', lat: 43.8367, lon: 4.3601 },
+'nimes': { name: 'N\u00eemes', lat: 43.8367, lon: 4.3601 },
 'tours': { name: 'Tours', lat: 47.3941, lon: 0.6848 },
 'metz': { name: 'Metz', lat: 49.1193, lon: 6.1757 },
 'nancy': { name: 'Nancy', lat: 48.6921, lon: 6.1844 },
-'orleans': { name: 'Orléans', lat: 47.9029, lon: 1.9093 },
+'orleans': { name: 'Orl\u00e9ans', lat: 47.9029, lon: 1.9093 },
 'rouen': { name: 'Rouen', lat: 49.4432, lon: 1.0999 },
 'caen': { name: 'Caen', lat: 49.1829, lon: -0.3707 },
 'brest': { name: 'Brest', lat: 48.3904, lon: -4.4861 },
@@ -360,21 +373,21 @@ const knownCities = {
 'londres': { name: 'Londres', lat: 51.5074, lon: -0.1278 },
 'new york': { name: 'New York', lat: 40.7128, lon: -74.0060 },
 'bruxelles': { name: 'Bruxelles', lat: 50.8503, lon: 4.3517 },
-'geneve': { name: 'Genève', lat: 46.2044, lon: 6.1432 },
-'montreal': { name: 'Montréal', lat: 45.5017, lon: -73.5673 }
+'geneve': { name: 'Gen\u00e8ve', lat: 46.2044, lon: 6.1432 },
+'montreal': { name: 'Montr\u00e9al', lat: 45.5017, lon: -73.5673 }
 };
 function getWeatherMeta(code) {
-if (code === 0) return { label: 'ciel dégagé', icon: '☀️' };
-if (code === 1 || code === 2) return { label: 'partiellement nuageux', icon: '⛅' };
-if (code === 3) return { label: 'couvert', icon: '☁️' };
-if (code === 45 || code === 48) return { label: 'brouillard', icon: '🌫️' };
-if (code >= 51 && code <= 67) return { label: 'pluie', icon: '🌧️' };
-if (code >= 71 && code <= 77) return { label: 'neige', icon: '❄️' };
-if (code >= 80 && code <= 82) return { label: 'averses', icon: '🌦️' };
-return { label: 'orage', icon: '⛈️' };
+if (code === 0) return { label: 'ciel d\u00e9gag\u00e9', icon: '\u2600\uFE0F' };
+if (code === 1 || code === 2) return { label: 'partiellement nuageux', icon: '\u26C5' };
+if (code === 3) return { label: 'couvert', icon: '\u2601\uFE0F' };
+if (code === 45 || code === 48) return { label: 'brouillard', icon: '\uD83C\uDF2B\uFE0F' };
+if (code >= 51 && code <= 67) return { label: 'pluie', icon: '\uD83C\uDF27\uFE0F' };
+if (code >= 71 && code <= 77) return { label: 'neige', icon: '\u2744\uFE0F' };
+if (code >= 80 && code <= 82) return { label: 'averses', icon: '\uD83C\uDF26\uFE0F' };
+return { label: 'orage', icon: '\u26C8\uFE0F' };
 }
 function extractCityFromQuery(plain) {
-const stopWords = ['meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux', 'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'aujourd', 'hui', 'demain', 'donne', 'moi', 'dis'];
+const stopWords = ['meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux', 'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'aujourd', 'hui', 'demain', 'donne', 'moi', 'dis', 'quelle', 'est', 'temperature'];
 const words = stripPunctuation(plain).split(' ');
 const kept = [];
 for (let i = 0; i < words.length; i++) {
@@ -404,13 +417,13 @@ const tNow = Math.round(current.temperature_2m);
 const tFeel = Math.round(current.apparent_temperature || tNow);
 const hum = Math.round(current.relative_humidity_2m || 0);
 const wind = Math.round(current.wind_speed_10m || 0);
-wcCity.textContent = cityName + ' — ' + meta.label.charAt(0).toUpperCase() + meta.label.slice(1);
+wcCity.textContent = cityName + ' - ' + meta.label.charAt(0).toUpperCase() + meta.label.slice(1);
 wcIcon.textContent = meta.icon;
-wcTemp.textContent = tNow + '°C';
+wcTemp.textContent = tNow + '\u00b0C';
 wcDetails.innerHTML =
-'Ressenti : ' + tFeel + '°C
+'Ressenti : ' + tFeel + '\u00b0C
 ' +
-'Humidité : ' + hum + ' %
+'Humidit\u00e9 : ' + hum + ' %
 ' +
 'Vent : ' + wind + ' km/h';
 wcForecast.innerHTML = '';
@@ -420,7 +433,7 @@ for (let i = 0; i < count; i++) {
 const dStr = daily.time.at(i);
 const dDate = new Date(dStr + 'T12:00:00');
 const dayLabel = i === 0
-? "Auj."
+? 'Auj.'
 : dDate.toLocaleDateString('fr-FR', { weekday: 'short' });
 const dMeta = getWeatherMeta(daily.weather_code.at(i) || 0);
 const tMax = Math.round(daily.temperature_2m_max.at(i));
@@ -430,7 +443,7 @@ cell.className = 'wc-day';
 cell.innerHTML =
 '' + dayLabel + '' +
 '' + dMeta.icon + '' +
-'' + tMax + '° / ' + tMin + '°';
+'' + tMax + '\u00b0 / ' + tMin + '\u00b0';
 wcForecast.appendChild(cell);
 }
 }
@@ -448,7 +461,7 @@ if (cityRaw) {
 if (knownCities[cityRaw]) {
 loc = knownCities[cityRaw];
 } else {
-statusEl.textContent = 'Recherche météo pour ' + cityRaw + '...';
+statusEl.textContent = 'Recherche m\u00e9t\u00e9o pour ' + cityRaw + '...';
 const geoUrl = 'open-meteo.com'
 + encodeURIComponent(cityRaw)
 + '&count=1&language=fr&format=json';
@@ -462,12 +475,12 @@ loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 }
 }
 } else {
-statusEl.textContent = 'Localisation météo...';
+statusEl.textContent = 'Localisation m\u00e9t\u00e9o...';
 loc = await getBrowserPosition();
 if (!loc) loc = knownCities['paris'];
 }
 if (!loc) {
-speakFrench("Je n'ai pas trouvé cette ville pour la météo.", false);
+speakFrench("Je n'ai pas trouv\u00e9 cette ville pour la m\u00e9t\u00e9o.", false);
 return;
 }
 const forecastUrl = 'open-meteo.com' + loc.lat
@@ -483,7 +496,7 @@ const fData = await fRes.json();
 const cur = fData ? fData.current : null;
 const daily = fData ? fData.daily : null;
 if (!cur || typeof cur.temperature_2m !== 'number') {
-throw new Error('Données météo indisponibles');
+throw new Error('Donn\u00e9es m\u00e9t\u00e9o indisponibles');
 }
 renderGoogleWeatherCard(loc.name, cur, daily);
 const meta = getWeatherMeta(cur.weather_code || 0);
@@ -494,9 +507,9 @@ const tMax = (daily && Array.isArray(daily.temperature_2m_max) && daily.temperat
 const tMin = (daily && Array.isArray(daily.temperature_2m_min) && daily.temperature_2m_min.length)
 ? Math.round(daily.temperature_2m_min.at(0))
 : null;
-let vocal = 'À ' + loc.name + ', il fait actuellement ' + tNow + ' degrés avec un ' + meta.label + '.';
+let vocal = '\u00c0 ' + loc.name + ', il fait actuellement ' + tNow + ' degr\u00e9s avec un ' + meta.label + '.';
 if (tMax !== null && tMin !== null) {
-vocal += ' Aujourd'hui, les températures vont de ' + tMin + ' à ' + tMax + ' degrés.';
+vocal += " Aujourd'hui, les temp\u00e9ratures vont de " + tMin + ' \u00e0 ' + tMax + ' degr\u00e9s.';
 }
 speakFrench(vocal, false);
 }
@@ -508,20 +521,6 @@ const chatReplies = [
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
 "Je suis l\u00e0 pour vous tenir compagnie. Que souhaitez-vous faire ?"
 ];
-function normalizePlain(str) {
-return str
-.toLowerCase()
-.normalize('NFD')
-.replace(/[\u0300-\u036f]/g, '');
-}
-function stripPunctuation(str) {
-let out = '';
-const bad = '?!.,;:-';
-for (let i = 0; i < str.length; i++) {
-if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
-}
-return out.trim();
-}
 function extractAfterWakeWord(rawText) {
 const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
 const words = rawText.trim().split(' ');
@@ -591,7 +590,7 @@ if (plain.includes('meteo') || plain.includes('quel temps') || plain.includes('t
 try {
 await handleGoogleWeather(plain);
 } catch (err) {
-speakFrench("Impossible de récupérer la météo : " + (err.message || 'erreur réseau'), false);
+speakFrench("Impossible de r\u00e9cup\u00e9rer la m\u00e9t\u00e9o : " + (err.message || 'erreur r\u00e9seau'), false);
 }
 return;
 }
