@@ -347,11 +347,25 @@ pendingVideoId = null;
 startYouTubeVideo(vid, ttl);
 }
 };
+function isValidYtId(s) {
+if (!s || s.length !== 11) return false;
+const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
+for (let i = 0; i < 11; i++) {
+if (ok.indexOf(s.charAt(i)) === -1) return false;
+}
+return true;
+}
 function extractYouTubeId(text) {
-const m1 = text.match(/(?:v=|youtu.be/|embed/|shorts/)([a-zA-Z0-9_-]{11})/);
-if (m1 && m1[1]) return m1[1];
 const trimmed = text.trim();
-if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+if (isValidYtId(trimmed)) return trimmed;
+const markers = ['v=', 'youtu.be/', 'embed/', 'shorts/'];
+for (let i = 0; i < markers.length; i++) {
+const idx = trimmed.indexOf(markers[i]);
+if (idx !== -1) {
+const cand = trimmed.slice(idx + markers[i].length, idx + markers[i].length + 11);
+if (isValidYtId(cand)) return cand;
+}
+}
 return null;
 }
 function startYouTubeVideo(videoId, labelText) {
@@ -441,9 +455,9 @@ const items = (data && Array.isArray(data.items)) ? data.items : [];
 for (let j = 0; j < items.length; j++) {
 const it = items[j];
 if (it && it.url) {
-const idMatch = it.url.match(/([a-zA-Z0-9_-]{11})/);
-if (idMatch && idMatch[1]) {
-return { id: idMatch[1], title: it.title || query };
+const id = extractYouTubeId(it.url);
+if (id) {
+return { id: id, title: it.title || query };
 }
 }
 }
@@ -815,7 +829,6 @@ q = extracted;
 awakeUntil = 0;
 const low = q.toLowerCase();
 const plain = normalizePlain(q);
-// Commandes YouTube / Musique
 if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique')) {
 handleYouTubeCommand(q);
 return;
@@ -1261,8 +1274,7 @@ bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
 bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
 bones.rLowerArm.rotation.y = 0.38 + 1.15 * env;
 bones.rLowerArm.rotation.z = Math.sin(t * 11.0) * 0.28 * env;
-bones.rHand.rotation.z = -0.12 + Math.sin(
-t * 11.0) * 0.22 * env;
+bones.rHand.rotation.z = -0.12 + Math.sin(t * 11.0) * 0.22 * env;
 extraJoy = 0.55 * env;
 if (humRef) {
 curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
