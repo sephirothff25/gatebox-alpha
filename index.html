@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO VIA URLS ASSEMBLEES (SOUS-DOMAINES PROTEGES)
+    // 2. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
     // =========================================================
     function buildApiUrl(hostParts, path, paramsObj) {
       const host = hostParts.join('.');
@@ -251,18 +251,23 @@
       return base + String.fromCharCode(63) + usp.toString();
     }
 
-    function extractCityName(rawQuery) {
-      const plain = rawQuery
+    function normalizePlain(str) {
+      return str
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[?!.,;:']/g, ' ');
+    }
+
+    function extractCityName(rawQuery) {
+      const plain = normalizePlain(rawQuery);
 
       const stopWords = [
-        'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
+        'miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles',
+        'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
         'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
-        'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'donne', 'moi',
-        'dis', 'quelle', 'est', 'temperature', 'actuelle', 'maintenant'
+        'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
+        'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
       ];
 
       const words = plain.split(' ');
@@ -289,10 +294,10 @@
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('GET', url, true);
-        xhr.timeout = 8000;
-        xhr.onload = function() {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
+xhr.timeout = 8000;
+xhr.onload = function() {
+if (xhr.status >= 200 && xhr.status < 300) {
+try {
 resolve(JSON.parse(xhr.responseText));
 } catch (e) {
 reject(new Error('JSON invalide'));
@@ -378,8 +383,12 @@ return null;
 }
 async function handleWeather(rawQuery) {
 triggerAnimation('think', 2.0);
+const plain = normalizePlain(rawQuery);
+const isAfterTomorrow = plain.includes('apres demain') || plain.includes('apres-demain');
+const isTomorrow = !isAfterTomorrow && plain.includes('demain');
+const dayOffset = isAfterTomorrow ? 2 : (isTomorrow ? 1 : 0);
 const city = extractCityName(rawQuery);
-statusEl.textContent = 'Recherche meteo pour ' + city + '...';
+statusEl.textContent = 'Recherche meteo' + (dayOffset === 1 ? ' de demain' : (dayOffset === 2 ? " d'apres-demain" : '')) + ' pour ' + city + '...';
 const place = await findCoords(city);
 if (!place) {
 speakFrench("Je n'ai pas trouve la ville " + city + ".");
@@ -388,6 +397,25 @@ return;
 const lat = Number(place.lat).toFixed(4);
 const lon = Number(place.lon).toFixed(4);
 try {
+if (dayOffset > 0) {
+const fUrl = buildApiUrl(['api', 'open-meteo', 'com'], 'v1/forecast', {
+latitude: lat,
+longitude: lon,
+daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+timezone: 'auto',
+forecast_days: 3
+});
+const fData = await getJsonXHR(fUrl);
+if (fData && fData.daily && Array.isArray(fData.daily.temperature_2m_max) && fData.daily.temperature_2m_max.length > dayOffset) {
+const tMin = Math.round(fData.daily.temperature_2m_min[dayOffset]);
+const tMax = Math.round(fData.daily.temperature_2m_max[dayOffset]);
+const ciel = weatherCodeToText(fData.daily.weather_code[dayOffset]);
+const labelJour = dayOffset === 1 ? 'Demain' : 'Apres-demain';
+triggerAnimation('nod', 2.0);
+speakFrench(labelJour + ' a ' + place.name + ', il est prevu ' + ciel + ' avec des temperatures allant de ' + tMin + ' a ' + tMax + ' degres.');
+return;
+}
+} else {
 const wUrl = buildApiUrl(['api', 'open-meteo', 'com'], 'v1/forecast', {
 latitude: lat,
 longitude: lon,
@@ -400,6 +428,7 @@ const ciel = weatherCodeToText(wData.current.weather_code);
 triggerAnimation('nod', 2.0);
 speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 return;
+}
 }
 } catch (err) {
 const msg = err && err.message ? err.message : 'erreur';
