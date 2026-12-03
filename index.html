@@ -237,8 +237,33 @@
     }
 
     // =========================================================
-    // 2. GEOCODAGE MONDIAL (PHOTON + NOMINATIM + OPEN-METEO)
+    // 2. GEOCODAGE MONDIAL & METEO (OPEN-METEO + MET NORWAY)
     // =========================================================
+    function extractCityName(rawQuery) {
+      const plain = rawQuery
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[?!.,;:']/g, ' ');
+
+      const stopWords = [
+        'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
+        'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
+        'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'donne', 'moi',
+        'dis', 'quelle', 'est', 'temperature', 'actuelle', 'maintenant'
+      ];
+
+      const words = plain.split(' ');
+      const kept = [];
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i].replace(/^-+|-+$/g, '');
+        if (w && stopWords.indexOf(w) === -1) {
+          kept.push(w);
+        }
+      }
+      return kept.join(' ').trim() || 'paris';
+    }
+
     async function findCityCoordinates(city) {
       const presetCities = {
         'paris': { name: 'Paris', latitude: 48.8566, longitude: 2.3522 },
@@ -255,17 +280,17 @@
         'reims': { name: 'Reims', latitude: 49.2583, longitude: 4.0317 },
         'toulon': { name: 'Toulon', latitude: 43.1242, longitude: 5.9280 },
         'grenoble': { name: 'Grenoble', latitude: 45.1885, longitude: 5.7245 },
-        'dijon': { name: 'Dijon', latitude: 47.3220, longitude: 5.0415 },
-        'angers': { name: 'Angers', latitude: 47.4784, longitude: -0.5632 },
-        'nimes': { name: 'Nimes', latitude: 43.8367, longitude: 4.3601 },
-        'tours': { name: 'Tours', latitude: 47.3941, longitude: 0.6848 },
-        'metz': { name: 'Metz', latitude: 49.1193, longitude: 6.1757 },
-        'nancy': { name: 'Nancy', latitude: 48.6921, longitude: 6.1844 },
-        'orleans': { name: 'Orleans', latitude: 47.9029, longitude: 1.9093 },
-        'rouen': { name: 'Rouen', latitude: 49.4432, longitude: 1.0999 },
-        'caen': { name: 'Caen', latitude: 49.1829, longitude: -0.3707 },
-        'brest': { name: 'Brest', latitude: 48.3904, longitude: -4.4861 },
-        'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
+'dijon': { name: 'Dijon', latitude: 47.3220, longitude: 5.0415 },
+'angers': { name: 'Angers', latitude: 47.4784, longitude: -0.5632 },
+'nimes': { name: 'Nimes', latitude: 43.8367, longitude: 4.3601 },
+'tours': { name: 'Tours', latitude: 47.3941, longitude: 0.6848 },
+'metz': { name: 'Metz', latitude: 49.1193, longitude: 6.1757 },
+'nancy': { name: 'Nancy', latitude: 48.6921, longitude: 6.1844 },
+'orleans': { name: 'Orleans', latitude: 47.9029, longitude: 1.9093 },
+'rouen': { name: 'Rouen', latitude: 49.4432, longitude: 1.0999 },
+'caen': { name: 'Caen', latitude: 49.1829, longitude: -0.3707 },
+'brest': { name: 'Brest', latitude: 48.3904, longitude: -4.4861 },
+'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
 'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
 'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
 'bruxelles': { name: 'Bruxelles', latitude: 50.8503, longitude: 4.3517 },
@@ -273,7 +298,7 @@
 'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 }
 };
 if (presetCities[city]) return presetCities[city];
-// 1. Photon (Komoot / OpenStreetMap) - CORS ouvert, rapide pour toutes les villes
+// 1. Photon (Komoot / OpenStreetMap) - rapide et sans blocage CORS
 try {
 const phRes = await fetch(
 'komoot.io' +
@@ -286,15 +311,36 @@ const feat = (phData && Array.isArray(phData.features) && phData.features.length
 ? phData.features[0]
 : null;
 if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
-const lon = feat.geometry.coordinates[0];
-const lat = feat.geometry.coordinates[1];
+const lon = Number(feat.geometry.coordinates[0]);
+const lat = Number(feat.geometry.coordinates[1]);
 const props = feat.properties || {};
 const label = props.name || props.city || city;
+if (!isNaN(lat) && !isNaN(lon)) {
 return { name: label, latitude: lat, longitude: lon };
 }
 }
+}
 } catch (e) {}
-// 2. Secours Nominatim (OpenStreetMap)
+// 2. Open-Meteo Geocoding
+try {
+const geoRes = await fetch(
+'open-meteo.com' +
+encodeURIComponent(city) +
+'&count=1&language=fr&format=json'
+);
+if (geoRes.ok) {
+const geoData = await geoRes.json();
+if (geoData.results && geoData.results.length) {
+const r = geoData.results[0];
+return {
+name: r.name || city,
+latitude: Number(r.latitude),
+longitude: Number(r.longitude)
+};
+}
+}
+} catch (e) {}
+// 3. Nominatim (OpenStreetMap)
 try {
 const nomRes = await fetch(
 'openstreetmap.org' +
@@ -313,26 +359,13 @@ longitude: parseFloat(nomData[0].lon)
 }
 }
 } catch (e) {}
-// 3. Secours Open-Meteo Geocoding
-try {
-const geoRes = await fetch(
-'open-meteo.com' +
-encodeURIComponent(city) +
-'&count=1&language=fr&format=json'
-);
-if (geoRes.ok) {
-const geoData = await geoRes.json();
-if (geoData.results && geoData.results.length) {
-return geoData.results[0];
-}
-}
-} catch (e) {}
 return null;
 }
 async function fetchFromOpenMeteo(place) {
-const url = 'open-meteo.com' +
-encodeURIComponent(place.latitude) +
-'&longitude=' + encodeURIComponent(place.longitude) +
+const lat = place.latitude.toFixed(4);
+const lon = place.longitude.toFixed(4);
+const url = 'open-meteo.com' + lat +
+'&longitude=' + lon +
 '&current_weather=true';
 const res = await fetch(url);
 if (!res.ok) throw new Error('OpenMeteo HTTP ' + res.status);
@@ -352,52 +385,37 @@ else if (code >= 80 && code <= 82) ciel = 'des averses';
 else if (code >= 95) ciel = "de l'orage";
 return 'A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + ciel + '.';
 }
-async function fetchFromSevenTimer(place) {
-const url = '7timer.info' +
-encodeURIComponent(place.longitude) +
-'&lat=' + encodeURIComponent(place.latitude) +
-'&ac=0&unit=metric&output=json';
+async function fetchFromMetNorway(place) {
+const lat = place.latitude.toFixed(4);
+const lon = place.longitude.toFixed(4);
+const url = 'met.no' + lat + '&lon=' + lon;
 const res = await fetch(url);
-if (!res.ok) throw new Error('7Timer HTTP ' + res.status);
+if (!res.ok) throw new Error('MetNorway HTTP ' + res.status);
 const data = await res.json();
-const first = data && Array.isArray(data.dataseries) ? data.dataseries[0] : null;
-if (!first || typeof first.temp2m !== 'number') {
-throw new Error('7Timer format invalide');
+const ts = data && data.properties && Array.isArray(data.properties.timeseries)
+? data.properties.timeseries[0]
+: null;
+const instant = ts && ts.data && ts.data.instant ? ts.data.instant.details : null;
+if (!instant || typeof instant.air_temperature !== 'number') {
+throw new Error('MetNorway format invalide');
 }
-const w = (first.weather || '').toLowerCase();
+const temp = Math.round(instant.air_temperature);
+const sym = (ts.data.next_1_hours && ts.data.next_1_hours.summary && ts.data.next_1_hours.summary.symbol_code) || '';
 let ciel = 'un ciel degage';
-if (w.includes('pcloudy')) ciel = 'un ciel partiellement nuageux';
-else if (w.includes('mcloudy') || w.includes('cloudy')) ciel = 'un temps couvert';
-else if (w.includes('fog')) ciel = 'du brouillard';
-else if (w.includes('rain') || w.includes('shower')) ciel = 'de la pluie';
-else if (w.includes('snow')) ciel = 'de la neige';
-else if (w.includes('ts')) ciel = "de l'orage";
-return 'A ' + place.name + ', il fait actuellement ' + Math.round(first.temp2m) + ' degres avec ' + ciel + '.';
+if (sym.includes('partlycloudy') || sym.includes('fair')) ciel = 'un ciel partiellement nuageux';
+else if (sym.includes('cloudy')) ciel = 'un temps couvert';
+else if (sym.includes('fog')) ciel = 'du brouillard';
+else if (sym.includes('rain') || sym.includes('sleet')) ciel = 'de la pluie';
+else if (sym.includes('snow')) ciel = 'de la neige';
+else if (sym.includes('thunder')) ciel = "de l'orage";
+return 'A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.';
 }
 async function handleWeather(rawQuery) {
 triggerAnimation('think', 2.0);
-const plain = rawQuery
-.toLowerCase()
-.normalize('NFD')
-.replace(/[\u0300-\u036f]/g, '');
-const stopWords = [
-'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
-'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
-'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'donne', 'moi',
-'dis', 'quelle', 'est', 'temperature'
-];
-const words = plain.replace(/[?!.,;:]/g, ' ').split(' ');
-const cityParts = [];
-for (let i = 0; i < words.length; i++) {
-const w = words[i].replace(/^-+|-+$/g, '');
-if (w && stopWords.indexOf(w) === -1) {
-cityParts.push(w);
-}
-}
-const city = cityParts.join(' ').trim() || 'paris';
+const city = extractCityName(rawQuery);
 statusEl.textContent = 'Recherche meteo pour ' + city + '...';
 const place = await findCityCoordinates(city);
-if (!place) {
+if (!place || isNaN(place.latitude) || isNaN(place.longitude)) {
 speakFrench("Je n'ai pas trouve la ville " + city + " pour la meteo.");
 return;
 }
@@ -408,7 +426,7 @@ speakFrench(sentence);
 return;
 } catch (e1) {
 try {
-const sentence2 = await fetchFromSevenTimer(place);
+const sentence2 = await fetchFromMetNorway(place);
 triggerAnimation('nod', 2.0);
 speakFrench(sentence2);
 return;
