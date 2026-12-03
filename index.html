@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO DOUBLE SOURCE (OPEN-METEO + SECOURS 7TIMER)
+    // 2. GEOCODAGE MONDIAL (PHOTON + NOMINATIM + OPEN-METEO)
     // =========================================================
     async function findCityCoordinates(city) {
       const presetCities = {
@@ -273,21 +273,28 @@
 'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 }
 };
 if (presetCities[city]) return presetCities[city];
-// 1. Essai geocodage Open-Meteo
+// 1. Photon (Komoot / OpenStreetMap) - CORS ouvert, rapide pour toutes les villes
 try {
-const geoRes = await fetch(
-'open-meteo.com' +
+const phRes = await fetch(
+'komoot.io' +
 encodeURIComponent(city) +
-'&count=1&language=fr&format=json'
+'&limit=1〈=fr'
 );
-if (geoRes.ok) {
-const geoData = await geoRes.json();
-if (geoData.results && geoData.results.length) {
-return geoData.results[0];
+if (phRes.ok) {
+const phData = await phRes.json();
+const feat = (phData && Array.isArray(phData.features) && phData.features.length)
+? phData.features[0]
+: null;
+if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+const lon = feat.geometry.coordinates[0];
+const lat = feat.geometry.coordinates[1];
+const props = feat.properties || {};
+const label = props.name || props.city || city;
+return { name: label, latitude: lat, longitude: lon };
 }
 }
 } catch (e) {}
-// 2. Secours geocodage Nominatim (OpenStreetMap)
+// 2. Secours Nominatim (OpenStreetMap)
 try {
 const nomRes = await fetch(
 'openstreetmap.org' +
@@ -306,10 +313,24 @@ longitude: parseFloat(nomData[0].lon)
 }
 }
 } catch (e) {}
+// 3. Secours Open-Meteo Geocoding
+try {
+const geoRes = await fetch(
+'open-meteo.com' +
+encodeURIComponent(city) +
+'&count=1&language=fr&format=json'
+);
+if (geoRes.ok) {
+const geoData = await geoRes.json();
+if (geoData.results && geoData.results.length) {
+return geoData.results[0];
+}
+}
+} catch (e) {}
 return null;
 }
 async function fetchFromOpenMeteo(place) {
-const url = 'https://api.open-meteo.com/v1/forecast?latitude=' +
+const url = 'open-meteo.com' +
 encodeURIComponent(place.latitude) +
 '&longitude=' + encodeURIComponent(place.longitude) +
 '&current_weather=true';
@@ -361,14 +382,16 @@ const plain = rawQuery
 .replace(/[\u0300-\u036f]/g, '');
 const stopWords = [
 'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
-'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour',
-'aujourd', 'hui', 'demain', 'donne', 'moi', 'dis', 'quelle', 'est', 'temperature'
+'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
+'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'donne', 'moi',
+'dis', 'quelle', 'est', 'temperature'
 ];
-const words = plain.replace(/[?!.,;:-]/g, ' ').split(' ');
+const words = plain.replace(/[?!.,;:]/g, ' ').split(' ');
 const cityParts = [];
 for (let i = 0; i < words.length; i++) {
-if (words[i] && stopWords.indexOf(words[i]) === -1) {
-cityParts.push(words[i]);
+const w = words[i].replace(/^-+|-+$/g, '');
+if (w && stopWords.indexOf(w) === -1) {
+cityParts.push(w);
 }
 }
 const city = cityParts.join(' ').trim() || 'paris';
