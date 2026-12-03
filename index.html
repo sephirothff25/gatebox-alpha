@@ -40,6 +40,28 @@
     }
     button.active { background: #00d9ff; color: #000000; }
 
+    #ytBar {
+      position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+      z-index: 48;
+      display: none; align-items: center; gap: 8px;
+      background: rgba(0, 22, 42, 0.92);
+      border: 1px solid #00d9ff;
+      border-radius: 12px; padding: 6px 10px;
+      max-width: 94%;
+    }
+    #ytBar.show { display: flex; }
+    #ytFrameWrap {
+      width: 96px; height: 54px;
+      border-radius: 6px; overflow: hidden;
+      border: 1px solid #00d9ff;
+      flex-shrink: 0;
+    }
+    #ytLabel {
+      font-size: 12px; color: #b8ecff;
+      max-width: 140px; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+
     #status {
       position: fixed; bottom: 14px; left: 10px; right: 10px;
       z-index: 50; text-align: center; font-size: 13px;
@@ -61,8 +83,15 @@
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
-    <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:100px; font-weight:normal" />
+    <input id="sayInput" type="text" placeholder="Parler ou coller lien YouTube..." style="flex:1; min-width:100px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
+  </div>
+
+  <div id="ytBar">
+    <div id="ytFrameWrap"><div id="ytPlayer"></div></div>
+    <div id="ytLabel">YouTube</div>
+    <button id="btnYtPause" type="button">Pause</button>
+    <button id="btnYtStop" type="button">Stop</button>
   </div>
 
   <div id="stage"></div>
@@ -92,8 +121,14 @@
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
 
+    const ytBar = document.getElementById('ytBar');
+    const ytLabel = document.getElementById('ytLabel');
+    const btnYtPause = document.getElementById('btnYtPause');
+    const btnYtStop = document.getElementById('btnYtStop');
+
     let isSpeaking = false;
     let isListening = false;
+    let isMusicPlaying = false;
     let autoStandby = true;
     let recognition = null;
     let restartTimer = null;
@@ -265,33 +300,204 @@
         xhr.open('GET', url, true);
         xhr.timeout = 8000;
         xhr.onload = function() {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              resolve(JSON.parse(xhr.responseText));
-            } catch (e) {
-              reject(new Error('JSON invalide'));
-            }
-          } else {
-            reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
-          }
-        };
-        xhr.onerror = function() { reject(new Error('Reseau XHR')); };
-        xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
-        xhr.send();
-      });
-    }
-
-    // =========================================================
-    // 3. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
-    // =========================================================
-    function extractCityName(rawQuery) {
-      const plain = normalizePlain(rawQuery);
-
-      const stopWords = [
-        'miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles',
-        'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
-        'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
-        'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
+if (xhr.status >= 200 && xhr.status < 300) {
+try {
+resolve(JSON.parse(xhr.responseText));
+} catch (e) {
+reject(new Error('JSON invalide'));
+}
+} else {
+reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+}
+};
+xhr.onerror = function() { reject(new Error('Reseau XHR')); };
+xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
+xhr.send();
+});
+}
+// =========================================================
+// 3. LECTEUR AUDIO/VIDEO YOUTUBE OFFICIEL
+// =========================================================
+let ytPlayer = null;
+let ytApiReady = false;
+let pendingVideoId = null;
+let pendingVideoTitle = '';
+const mikuTracks = [
+{ keys: ['world is mine'], id: 'NY__VTIUsiU', title: 'World is Mine - Hatsune Miku' },
+{ keys: ['ievan polkka', 'poireau', 'leek'], id: 'widZEAJc0QM', title: 'Ievan Polkka - Hatsune Miku' },
+{ keys: ['senbonzakura'], id: 'shs0rAiwsGQ', title: 'Senbonzakura - Hatsune Miku' },
+{ keys: ['ghost rule'], id: 'KushW6zvazM', title: 'Ghost Rule - Hatsune Miku' },
+{ keys: ['rolling girl'], id: 'vnw8zURAxkU', title: 'Rolling Girl - Hatsune Miku' },
+{ keys: ['tell your world'], id: 'PqJNc9KVIZE', title: 'Tell Your World - Hatsune Miku' },
+{ keys: ['miku', 'chanson', 'musique'], id: 'NocXEghZkQQ', title: 'Miku - Anamanaguchi feat. Hatsune Miku' }
+];
+function loadYouTubeApi() {
+if (document.getElementById('ytApiScript')) return;
+const tag = document.createElement('script');
+tag.id = 'ytApiScript';
+tag.src = ['https:/', 'youtube.com', 'iframe_api'].join('/');
+document.head.appendChild(tag);
+}
+window.onYouTubeIframeAPIReady = function() {
+ytApiReady = true;
+if (pendingVideoId) {
+const vid = pendingVideoId;
+const ttl = pendingVideoTitle;
+pendingVideoId = null;
+startYouTubeVideo(vid, ttl);
+}
+};
+function extractYouTubeId(text) {
+const m1 = text.match(/(?:v=|youtu.be/|embed/|shorts/)([a-zA-Z0-9_-]{11})/);
+if (m1 && m1[1]) return m1[1];
+const trimmed = text.trim();
+if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+return null;
+}
+function startYouTubeVideo(videoId, labelText) {
+ytBar.classList.add('show');
+ytLabel.textContent = labelText || 'Lecture YouTube';
+btnYtPause.textContent = 'Pause';
+if (!ytApiReady) {
+pendingVideoId = videoId;
+pendingVideoTitle = labelText;
+loadYouTubeApi();
+return;
+}
+if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+ytPlayer.loadVideoById(videoId);
+isMusicPlaying = true;
+return;
+}
+ytPlayer = new YT.Player('ytPlayer', {
+height: '54',
+width: '96',
+videoId: videoId,
+playerVars: {
+autoplay: 1,
+controls: 0,
+rel: 0,
+playsinline: 1
+},
+events: {
+onReady: function(ev) {
+ev.target.playVideo();
+isMusicPlaying = true;
+},
+onStateChange: function(ev) {
+if (ev.data === YT.PlayerState.PLAYING) {
+isMusicPlaying = true;
+btnYtPause.textContent = 'Pause';
+} else if (ev.data === YT.PlayerState.PAUSED) {
+isMusicPlaying = false;
+btnYtPause.textContent = 'Lire';
+} else if (ev.data === YT.PlayerState.ENDED) {
+isMusicPlaying = false;
+btnYtPause.textContent = 'Lire';
+}
+}
+}
+});
+}
+function pauseOrResumeYouTube() {
+if (!ytPlayer || typeof ytPlayer.getPlayerState !== 'function') return;
+const state = ytPlayer.getPlayerState();
+if (state === YT.PlayerState.PLAYING) {
+ytPlayer.pauseVideo();
+isMusicPlaying = false;
+btnYtPause.textContent = 'Lire';
+} else {
+ytPlayer.playVideo();
+isMusicPlaying = true;
+btnYtPause.textContent = 'Pause';
+}
+}
+function stopYouTube() {
+if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+try { ytPlayer.stopVideo(); } catch (e) {}
+}
+isMusicPlaying = false;
+ytBar.classList.remove('show');
+}
+btnYtPause.addEventListener('click', pauseOrResumeYouTube);
+btnYtStop.addEventListener('click', () => {
+stopYouTube();
+statusEl.textContent = 'Lecture YouTube arretee';
+});
+async function searchYouTubePublic(query) {
+const pipedHosts = [
+['pipedapi', 'kavin', 'rocks'],
+['pipedapi', 'adminforge', 'de'],
+['api', 'piped', 'yt']
+];
+for (let i = 0; i < pipedHosts.length; i++) {
+try {
+const url = buildApiUrl(pipedHosts[i], 'search', {
+q: query,
+filter: 'music_songs'
+});
+const data = await getJsonXHR(url);
+const items = (data && Array.isArray(data.items)) ? data.items : [];
+for (let j = 0; j < items.length; j++) {
+const it = items[j];
+if (it && it.url) {
+const idMatch = it.url.match(/([a-zA-Z0-9_-]{11})/);
+if (idMatch && idMatch[1]) {
+return { id: idMatch[1], title: it.title || query };
+}
+}
+}
+} catch (e) {}
+}
+return null;
+}
+async function handleYouTubeCommand(rawQuery) {
+const directId = extractYouTubeId(rawQuery);
+if (directId) {
+triggerAnimation('happyJump', 2.2);
+startYouTubeVideo(directId, 'Video YouTube');
+speakFrench("Je lance la lecture de votre video YouTube !");
+return;
+}
+const plain = normalizePlain(rawQuery);
+const songQuery = rawQuery
+.replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique)\b/gi, ' ')
+.replace(/\s+/g, ' ')
+.trim();
+const plainSong = normalizePlain(songQuery || rawQuery);
+for (let i = 0; i < mikuTracks.length; i++) {
+const tr = mikuTracks[i];
+for (let k = 0; k < tr.keys.length; k++) {
+if (plainSong.includes(tr.keys[k]) || plain.includes(tr.keys[k])) {
+triggerAnimation('happyJump', 2.4);
+startYouTubeVideo(tr.id, tr.title);
+speakFrench("C'est parti pour " + tr.title + " !");
+return;
+}
+}
+}
+const searchTerm = songQuery || 'Hatsune Miku';
+statusEl.textContent = 'Recherche YouTube : ' + searchTerm + '...';
+triggerAnimation('think', 2.0);
+const found = await searchYouTubePublic(searchTerm);
+if (found) {
+triggerAnimation('happyJump', 2.4);
+startYouTubeVideo(found.id, found.title);
+speakFrench("Je lance " + found.title + ".");
+} else {
+speakFrench("Je n'ai pas pu lancer la recherche par titre. Collez directement le lien YouTube dans la barre en haut !");
+}
+}
+// =========================================================
+// 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
+// =========================================================
+function extractCityName(rawQuery) {
+const plain = normalizePlain(rawQuery);
+const stopWords = [
+'miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles',
+'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
+'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
+'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
 'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
 ];
 const words = plain.split(' ');
@@ -330,7 +536,6 @@ const presets = {
 'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
 };
 if (presets[city]) return presets[city];
-// 1. Base Adresse Nationale (communes de France)
 try {
 const u1 = buildApiUrl(['api-adresse', 'data', 'gouv', 'fr'], 'search/', {
 q: city,
@@ -347,7 +552,6 @@ lon: f.geometry.coordinates[0]
 };
 }
 } catch (e) {}
-// 2. Open-Meteo Geocoding (monde)
 try {
 const u2 = buildApiUrl(['geocoding-api', 'open-meteo', 'com'], 'v1/search', {
 name: city,
@@ -364,7 +568,6 @@ lon: d2.results[0].longitude
 };
 }
 } catch (e) {}
-// 3. Photon (Komoot)
 try {
 const u3 = buildApiUrl(['photon', 'komoot', 'io'], 'api/', {
 q: city,
@@ -437,7 +640,7 @@ speakFrench('Erreur meteo : ' + msg);
 }
 }
 // =========================================================
-// 4. BASE DE CONNAISSANCES WIKIPEDIA (FR)
+// 5. BASE DE CONNAISSANCES WIKIPEDIA (FR)
 // =========================================================
 function extractWikiTopic(rawQuery) {
 let cleaned = rawQuery
@@ -470,7 +673,6 @@ return;
 }
 statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
 try {
-// 1. Recherche du titre exact de l'article
 const searchUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
 action: 'query',
 list: 'search',
@@ -488,7 +690,6 @@ speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + "
 return;
 }
 const bestTitle = hits[0].title;
-// 2. Recuperation du resume introductif
 const extractUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
 action: 'query',
 prop: 'extracts',
@@ -523,12 +724,12 @@ speakFrench('Erreur Wikipedia : ' + msg);
 }
 }
 // =========================================================
-// 5. MOT-CLE "MIKU" & DIALOGUE LOCAL
+// 6. MOT-CLE "MIKU" & DIALOGUE LOCAL
 // =========================================================
 const chatReplies = [
-"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, un calcul ou une question Wikipedia.",
+"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia ou une musique YouTube.",
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
-"Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ?"
+"Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ou ecouter ?"
 ];
 function stripPunctuation(str) {
 let out = '';
@@ -614,6 +815,31 @@ q = extracted;
 awakeUntil = 0;
 const low = q.toLowerCase();
 const plain = normalizePlain(q);
+// Commandes YouTube / Musique
+if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique')) {
+handleYouTubeCommand(q);
+return;
+}
+if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique')) {
+stopYouTube();
+triggerAnimation('nod', 1.6);
+speakFrench("J'ai arrete la musique.");
+return;
+}
+if (plain === 'pause' || plain.includes('mets en pause')) {
+if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+isMusicPlaying = false;
+btnYtPause.textContent = 'Lire';
+statusEl.textContent = 'Musique en pause';
+return;
+}
+if (plain === 'reprends' || plain === 'lecture' || plain === 'play') {
+if (ytPlayer && typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+isMusicPlaying = true;
+btnYtPause.textContent = 'Pause';
+statusEl.textContent = 'Reprise de la lecture';
+return;
+}
 if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
 handleWeather(q);
 return;
@@ -674,6 +900,7 @@ triggerAnimation('nod', 2.0);
 const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply);
 }
+loadYouTubeApi();
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
@@ -687,7 +914,7 @@ sayInput.value = '';
 processQuestion(txt, false);
 });
 // =========================================================
-// 6. ECOUTE CALME DU MOT-CLE "MIKU"
+// 7. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
@@ -758,7 +985,7 @@ statusEl.textContent = 'Micro coupe';
 }
 });
 // =========================================================
-// 7. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
+// 8. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
@@ -980,9 +1207,9 @@ animProgress = elapsed / animDuration;
 }
 const isAwake = Date.now() < awakeUntil;
 ringInner.material.color.setHex(
-isAwake ? 0x00ffaa : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff)
+isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
 );
-const pulse = 1 + Math.sin(t * (isSpeaking ? 8.5 : 2.5)) * 0.03;
+const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
 let baseY = Math.sin(t * 2.0) * 0.005;
@@ -990,6 +1217,12 @@ let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
 let headY = Math.sin(t * 0.8) * 0.07;
 let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
 let extraJoy = 0;
+if (isMusicPlaying && !currentAnim) {
+baseY += Math.abs(Math.sin(t * 4.2)) * 0.014;
+headZ = Math.sin(t * 4.2) * 0.09;
+headX += Math.sin(t * 8.4) * 0.03;
+extraJoy = 0.45;
+}
 if (currentAnim === 'happyJump') {
 const env = Math.sin(animProgress * Math.PI);
 baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
@@ -1028,7 +1261,8 @@ bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
 bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
 bones.rLowerArm.rotation.y = 0.38 + 1.15 * env;
 bones.rLowerArm.rotation.z = Math.sin(t * 11.0) * 0.28 * env;
-bones.rHand.rotation.z = -0.12 + Math.sin(t * 11.0) * 0.22 * env;
+bones.rHand.rotation.z = -0.12 + Math.sin(
+t * 11.0) * 0.22 * env;
 extraJoy = 0.55 * env;
 if (humRef) {
 curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
