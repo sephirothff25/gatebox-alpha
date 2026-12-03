@@ -237,31 +237,9 @@
     }
 
     // =========================================================
-    // 2. METEO VIA OPEN-METEO (AVEC DIAGNOSTIC RESEAU)
+    // 2. METEO DOUBLE SOURCE (OPEN-METEO + SECOURS 7TIMER)
     // =========================================================
-    async function handleWeather(rawQuery) {
-      triggerAnimation('think', 2.0);
-
-      const plain = rawQuery
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
-
-      const stopWords = [
-        'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
-        'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour',
-        'aujourd', 'hui', 'demain', 'donne', 'moi', 'dis', 'quelle', 'est', 'temperature'
-      ];
-
-      const words = plain.replace(/[?!.,;:-]/g, ' ').split(' ');
-      const cityParts = [];
-      for (let i = 0; i < words.length; i++) {
-        if (words[i] && stopWords.indexOf(words[i]) === -1) {
-          cityParts.push(words[i]);
-        }
-      }
-      const city = cityParts.join(' ').trim() || 'paris';
-
+    async function findCityCoordinates(city) {
       const presetCities = {
         'paris': { name: 'Paris', latitude: 48.8566, longitude: 2.3522 },
         'lyon': { name: 'Lyon', latitude: 45.7640, longitude: 4.8357 },
@@ -274,41 +252,74 @@
         'bordeaux': { name: 'Bordeaux', latitude: 44.8378, longitude: -0.5792 },
         'lille': { name: 'Lille', latitude: 50.6292, longitude: 3.0573 },
         'rennes': { name: 'Rennes', latitude: 48.1173, longitude: -1.6778 },
-        'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 }
-      };
-
-      try {
-        statusEl.textContent = 'Recherche meteo pour ' + city + '...';
-        let place = presetCities[city] || null;
-
-        if (!place) {
-          const geoRes = await fetch(
-            'https://open-meteo.com' +
+        'reims': { name: 'Reims', latitude: 49.2583, longitude: 4.0317 },
+        'toulon': { name: 'Toulon', latitude: 43.1242, longitude: 5.9280 },
+        'grenoble': { name: 'Grenoble', latitude: 45.1885, longitude: 5.7245 },
+        'dijon': { name: 'Dijon', latitude: 47.3220, longitude: 5.0415 },
+        'angers': { name: 'Angers', latitude: 47.4784, longitude: -0.5632 },
+        'nimes': { name: 'Nimes', latitude: 43.8367, longitude: 4.3601 },
+        'tours': { name: 'Tours', latitude: 47.3941, longitude: 0.6848 },
+        'metz': { name: 'Metz', latitude: 49.1193, longitude: 6.1757 },
+        'nancy': { name: 'Nancy', latitude: 48.6921, longitude: 6.1844 },
+        'orleans': { name: 'Orleans', latitude: 47.9029, longitude: 1.9093 },
+        'rouen': { name: 'Rouen', latitude: 49.4432, longitude: 1.0999 },
+        'caen': { name: 'Caen', latitude: 49.1829, longitude: -0.3707 },
+        'brest': { name: 'Brest', latitude: 48.3904, longitude: -4.4861 },
+        'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
+'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
+'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
+'bruxelles': { name: 'Bruxelles', latitude: 50.8503, longitude: 4.3517 },
+'geneve': { name: 'Geneve', latitude: 46.2044, longitude: 6.1432 },
+'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 }
+};
+if (presetCities[city]) return presetCities[city];
+// 1. Essai geocodage Open-Meteo
+try {
+const geoRes = await fetch(
+'open-meteo.com' +
 encodeURIComponent(city) +
 '&count=1&language=fr&format=json'
 );
-if (!geoRes.ok) throw new Error('Geocodage HTTP ' + geoRes.status);
+if (geoRes.ok) {
 const geoData = await geoRes.json();
-if (!geoData.results || !geoData.results.length) {
-speakFrench("Je n'ai pas trouve la ville " + city + " pour la meteo.");
-return;
+if (geoData.results && geoData.results.length) {
+return geoData.results[0];
 }
-place = geoData.results[0];
 }
-const meteoRes = await fetch(
-'open-meteo.com' + place.latitude +
-'&longitude=' + place.longitude +
-'&current_weather=true' +
-'&daily=temperature_2m_max,temperature_2m_min' +
-'&timezone=auto'
+} catch (e) {}
+// 2. Secours geocodage Nominatim (OpenStreetMap)
+try {
+const nomRes = await fetch(
+'openstreetmap.org' +
+encodeURIComponent(city) +
+'&format=json&limit=1&accept-language=fr'
 );
-if (!meteoRes.ok) throw new Error('Meteo HTTP ' + meteoRes.status);
-const meteoData = await meteoRes.json();
-const cur = meteoData.current_weather;
-const daily = meteoData.daily;
-const temp = Math.round(cur.temperature);
-const tMin = Math.round(daily.temperature_2m_min[0]);
-const tMax = Math.round(daily.temperature_2m_max[0]);
+if (nomRes.ok) {
+const nomData = await nomRes.json();
+if (Array.isArray(nomData) && nomData.length) {
+const label = (nomData[0].display_name || city).split(',')[0];
+return {
+name: label,
+latitude: parseFloat(nomData[0].lat),
+longitude: parseFloat(nomData[0].lon)
+};
+}
+}
+} catch (e) {}
+return null;
+}
+async function fetchFromOpenMeteo(place) {
+const url = 'https://api.open-meteo.com/v1/forecast?latitude=' +
+encodeURIComponent(place.latitude) +
+'&longitude=' + encodeURIComponent(place.longitude) +
+'&current_weather=true';
+const res = await fetch(url);
+if (!res.ok) throw new Error('OpenMeteo HTTP ' + res.status);
+const data = await res.json();
+const cur = data.current_weather;
+if (!cur || typeof cur.temperature !== 'number') {
+throw new Error('OpenMeteo format invalide');
+}
 const code = cur.weathercode;
 let ciel = 'un ciel degage';
 if (code === 1 || code === 2) ciel = 'un ciel partiellement nuageux';
@@ -318,16 +329,71 @@ else if (code >= 51 && code <= 67) ciel = 'de la pluie';
 else if (code >= 71 && code <= 77) ciel = 'de la neige';
 else if (code >= 80 && code <= 82) ciel = 'des averses';
 else if (code >= 95) ciel = "de l'orage";
+return 'A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + ciel + '.';
+}
+async function fetchFromSevenTimer(place) {
+const url = '7timer.info' +
+encodeURIComponent(place.longitude) +
+'&lat=' + encodeURIComponent(place.latitude) +
+'&ac=0&unit=metric&output=json';
+const res = await fetch(url);
+if (!res.ok) throw new Error('7Timer HTTP ' + res.status);
+const data = await res.json();
+const first = data && Array.isArray(data.dataseries) ? data.dataseries[0] : null;
+if (!first || typeof first.temp2m !== 'number') {
+throw new Error('7Timer format invalide');
+}
+const w = (first.weather || '').toLowerCase();
+let ciel = 'un ciel degage';
+if (w.includes('pcloudy')) ciel = 'un ciel partiellement nuageux';
+else if (w.includes('mcloudy') || w.includes('cloudy')) ciel = 'un temps couvert';
+else if (w.includes('fog')) ciel = 'du brouillard';
+else if (w.includes('rain') || w.includes('shower')) ciel = 'de la pluie';
+else if (w.includes('snow')) ciel = 'de la neige';
+else if (w.includes('ts')) ciel = "de l'orage";
+return 'A ' + place.name + ', il fait actuellement ' + Math.round(first.temp2m) + ' degres avec ' + ciel + '.';
+}
+async function handleWeather(rawQuery) {
+triggerAnimation('think', 2.0);
+const plain = rawQuery
+.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g, '');
+const stopWords = [
+'miku', 'meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux',
+'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour',
+'aujourd', 'hui', 'demain', 'donne', 'moi', 'dis', 'quelle', 'est', 'temperature'
+];
+const words = plain.replace(/[?!.,;:-]/g, ' ').split(' ');
+const cityParts = [];
+for (let i = 0; i < words.length; i++) {
+if (words[i] && stopWords.indexOf(words[i]) === -1) {
+cityParts.push(words[i]);
+}
+}
+const city = cityParts.join(' ').trim() || 'paris';
+statusEl.textContent = 'Recherche meteo pour ' + city + '...';
+const place = await findCityCoordinates(city);
+if (!place) {
+speakFrench("Je n'ai pas trouve la ville " + city + " pour la meteo.");
+return;
+}
+try {
+const sentence = await fetchFromOpenMeteo(place);
 triggerAnimation('nod', 2.0);
-speakFrench(
-'A ' + place.name + ', il fait actuellement ' + temp +
-' degres avec ' + ciel + ". Aujourd'hui, les temperatures vont de " +
-tMin + ' a ' + tMax + ' degres.'
-);
-} catch (err) {
-const detail = err && err.message ? err.message : 'reseau bloque';
-statusEl.textContent = 'Erreur meteo : ' + detail;
-speakFrench('Erreur meteo : ' + detail);
+speakFrench(sentence);
+return;
+} catch (e1) {
+try {
+const sentence2 = await fetchFromSevenTimer(place);
+triggerAnimation('nod', 2.0);
+speakFrench(sentence2);
+return;
+} catch (e2) {
+const msg = (e2 && e2.message) ? e2.message : 'service indisponible';
+statusEl.textContent = 'Erreur meteo : ' + msg;
+speakFrench('Erreur meteo : ' + msg);
+}
 }
 }
 // =========================================================
