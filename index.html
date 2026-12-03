@@ -140,6 +140,8 @@
     let isListening = false;
     let isMusicPlaying = false;
     let activeMediaType = '';
+    let isDucked = false;
+    let duckRestoreTimer = null;
     let autoStandby = true;
     let recognition = null;
     let restartTimer = null;
@@ -154,6 +156,44 @@
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec;
+    }
+
+    // =========================================================
+    // GESTION DU VOLUME (ATTENUATION A 10% SUR MOT-CLE "MIKU")
+    // =========================================================
+    function setMediaVolumePercent(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      try {
+        audioPlayer.volume = clamped / 100;
+      } catch (e) {}
+
+      const iframe = ytFrameWrap.querySelector('iframe');
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [clamped] }),
+          '*'
+        );
+      }
+    }
+
+    function duckMediaVolume(durationMs = 10000) {
+      isDucked = true;
+      setMediaVolumePercent(10);
+      if (duckRestoreTimer) clearTimeout(duckRestoreTimer);
+      duckRestoreTimer = setTimeout(() => {
+        if (!isSpeaking && Date.now() >= awakeUntil) {
+          restoreMediaVolume();
+        }
+      }, durationMs);
+    }
+
+    function restoreMediaVolume() {
+      isDucked = false;
+      if (duckRestoreTimer) {
+        clearTimeout(duckRestoreTimer);
+        duckRestoreTimer = null;
+      }
+      setMediaVolumePercent(100);
     }
 
     // =========================================================
@@ -209,16 +249,26 @@
       isListening = false;
     }
 
+    function finishSpeaking(keepAwakeAfter) {
+      isSpeaking = false;
+      if (!keepAwakeAfter) {
+        awakeUntil = 0;
+        restoreMediaVolume();
+      } else {
+        duckMediaVolume(10000);
+      }
+      if (autoStandby) startStandbyMic();
+    }
+
     function speakFrench(text, keepAwakeAfter = false) {
       statusEl.textContent = text;
       isSpeaking = true;
+      setMediaVolumePercent(10);
       stopSpeechRecognition();
 
       const fallbackMs = Math.max(3000, text.length * 90);
       const stopTimer = setTimeout(() => {
-        isSpeaking = false;
-        if (!keepAwakeAfter) awakeUntil = 0;
-        if (autoStandby) startStandbyMic();
+        finishSpeaking(keepAwakeAfter);
       }, fallbackMs);
 
       if (!('speechSynthesis' in window)) {
@@ -238,9 +288,7 @@
         function speakNextSegment() {
           if (currentIdx >= segments.length) {
             clearTimeout(stopTimer);
-            isSpeaking = false;
-            if (!keepAwakeAfter) awakeUntil = 0;
-            if (autoStandby) startStandbyMic();
+            finishSpeaking(keepAwakeAfter);
             return;
           }
           const raw = segments[currentIdx++];
@@ -257,48 +305,43 @@
           u.onstart = () => { isSpeaking = true; };
           u.onend = () => {
             const lastChar = clean.slice(-1);
-            const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
-            const pauseMs = isEndSentence ? 300 : 140;
-            if (currentIdx < segments.length) {
-              setTimeout(speakNextSegment, pauseMs);
-            } else {
-              clearTimeout(stopTimer);
-              isSpeaking = false;
-              if (!keepAwakeAfter) awakeUntil = 0;
-              if (autoStandby) startStandbyMic();
-            }
-          };
-          u.onerror = () => {
-            clearTimeout(stopTimer);
-            isSpeaking = false;
-          };
-          window.speechSynthesis.speak(u);
-        }
-
-        speakNextSegment();
-      } catch (e) {
-        clearTimeout(stopTimer);
-        isSpeaking = false;
-      }
-    }
-
-    // =========================================================
-    // 2. OUTILS RESEAU & URLS ASSEMBLEES (ANTI-COUPURE)
-    // =========================================================
-    function buildApiUrl(hostParts, path, paramsObj) {
-      const host = hostParts.join('.');
-      const base = ['https:/', host, path].join('/');
-      const usp = new URLSearchParams();
-      for (const k in paramsObj) {
-        if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
-          usp.set(k, String(paramsObj[k]));
-        }
-      }
-      return base + String.fromCharCode(63) + usp.toString();
-    }
-
-    function normalizePlain(str) {
-      return str
+const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
+const pauseMs = isEndSentence ? 300 : 140;
+if (currentIdx < segments.length) {
+setTimeout(speakNextSegment, pauseMs);
+} else {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+}
+};
+u.onerror = () => {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+};
+window.speechSynthesis.speak(u);
+}
+speakNextSegment();
+} catch (e) {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+}
+}
+// =========================================================
+// 2. OUTILS RESEAU & URLS ASSEMBLEES (ANTI-COUPURE)
+// =========================================================
+function buildApiUrl(hostParts, path, paramsObj) {
+const host = hostParts.join('.');
+const base = ['https:/', host, path].join('/');
+const usp = new URLSearchParams();
+for (const k in paramsObj) {
+if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
+usp.set(k, String(paramsObj[k]));
+}
+}
+return base + String.fromCharCode(63) + usp.toString();
+}
+function normalizePlain(str) {
+return str
 .toLowerCase()
 .normalize('NFD')
 .replace(/[\u0300-\u036f]/g, '')
@@ -326,7 +369,7 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTEUR AUDIO AUDIUS (100% LIBRE) + YOUTUBE LIEN DIRECT
+// 3. LECTEUR AUDIO AUDIUS + BASCULE AUTOMATIQUE YOUTUBE
 // =========================================================
 function isValidYtId(s) {
 if (!s || s.length !== 11) return false;
@@ -349,11 +392,11 @@ if (isValidYtId(cand)) return cand;
 }
 return null;
 }
-function sendYtCommand(funcName) {
+function sendYtCommand(funcName, argsArr) {
 const iframe = ytFrameWrap.querySelector('iframe');
 if (!iframe || !iframe.contentWindow) return;
 iframe.contentWindow.postMessage(
-JSON.stringify({ event: 'command', func: funcName, args: [] }),
+JSON.stringify({ event: 'command', func: funcName, args: argsArr || [] }),
 '*'
 );
 }
@@ -405,25 +448,42 @@ audioPlayer.addEventListener('ended', () => {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
 });
-function startYouTubeById(videoId, labelText) {
+function mountYouTubeIframe(embedUrl, labelText) {
 stopAllMedia();
+const iframe = document.createElement('iframe');
+iframe.src = embedUrl;
+iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+iframe.allowFullscreen = true;
+iframe.onload = function() {
+setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
+};
+ytFrameWrap.appendChild(iframe);
+ytFrameWrap.classList.add('show');
+activeMediaType = 'youtube';
+mediaBar.classList.add('show');
+mediaLabel.textContent = labelText || 'YouTube';
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
+}
+function startYouTubeById(videoId, labelText) {
 const url = buildApiUrl(['www', 'youtube', 'com'], 'embed/' + videoId, {
 autoplay: 1,
 enablejsapi: 1,
 playsinline: 1,
 rel: 0
 });
-const iframe = document.createElement('iframe');
-iframe.src = url;
-iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-iframe.allowFullscreen = true;
-ytFrameWrap.appendChild(iframe);
-ytFrameWrap.classList.add('show');
-activeMediaType = 'youtube';
-mediaBar.classList.add('show');
-mediaLabel.textContent = labelText || 'Video YouTube';
-btnMediaPause.textContent = 'Pause';
-isMusicPlaying = true;
+mountYouTubeIframe(url, labelText);
+}
+function startYouTubeBySearch(searchQuery) {
+const url = buildApiUrl(['www', 'youtube', 'com'], 'embed', {
+listType: 'search',
+list: searchQuery,
+autoplay: 1,
+enablejsapi: 1,
+playsinline: 1,
+rel: 0
+});
+mountYouTubeIframe(url, 'YouTube : ' + searchQuery);
 }
 async function searchAndPlayAudius(query) {
 const hosts = [
@@ -449,6 +509,7 @@ const artist = (tr.user && tr.user.name) ? tr.user.name : '';
 const label = artist ? (tr.title + ' - ' + artist) : tr.title;
 stopAllMedia();
 audioPlayer.src = streamUrl;
+audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
 await audioPlayer.play();
 activeMediaType = 'audio';
 mediaBar.classList.add('show');
@@ -470,19 +531,26 @@ startYouTubeById(directId, 'Video YouTube');
 speakFrench("Je lance la lecture de votre lien YouTube !");
 return;
 }
+const plain = normalizePlain(rawQuery);
+const forceYoutube = plain.includes('sur youtube') || plain.includes('youtube');
 const songQuery = rawQuery
 .replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique|du)\b/gi, ' ')
 .replace(/\s+/g, ' ')
 .trim() || 'Hatsune Miku';
 triggerAnimation('think', 2.0);
 statusEl.textContent = 'Recherche musique : ' + songQuery + '...';
+if (!forceYoutube) {
 const playedLabel = await searchAndPlayAudius(songQuery);
 if (playedLabel) {
 triggerAnimation('happyJump', 2.4);
 speakFrench("Je lance " + playedLabel + ".");
-} else {
-speakFrench("Je n'ai pas trouve ce morceau en streaming libre. Vous pouvez coller directement un lien YouTube autorise dans la barre !");
+return;
 }
+}
+// Bascule automatique vers YouTube si Audius n'aboutit pas
+triggerAnimation('happyJump', 2.4);
+startYouTubeBySearch(songQuery);
+speakFrench("Je passe sur YouTube pour lancer " + songQuery + ".");
 }
 // =========================================================
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
@@ -750,7 +818,10 @@ keptWords.push(w);
 }
 }
 if (!found && Date.now() > awakeUntil) return null;
-return stripPunctuation(keptWords.join(' '));
+return {
+wakeDetected: found,
+command: stripPunctuation(keptWords.join(' '))
+};
 }
 function tryCalculate(low) {
 let cleaned = low
@@ -797,16 +868,19 @@ if (fromVoice) {
 const extracted = extractAfterWakeWord(q);
 if (extracted === null) {
 awakeUntil = 0;
+if (!isSpeaking) restoreMediaVolume();
 statusEl.textContent = 'En veille (dites Miku)...';
 return;
 }
-if (extracted === '') {
+// Baisse immediate du son a 10% des que "Miku" est detecte
+duckMediaVolume(10000);
+if (extracted.command === '') {
 awakeUntil = Date.now() + 10000;
 triggerAnimation('wave', 2.4);
 speakFrench("Oui, je vous ecoute !", true);
 return;
 }
-q = extracted;
+q = extracted.command;
 }
 awakeUntil = 0;
 const low = q.toLowerCase();
@@ -819,11 +893,13 @@ return;
 }
 if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) {
 pauseAllMedia();
+restoreMediaVolume();
 statusEl.textContent = 'Musique en pause';
 return;
 }
 if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) {
 resumeAllMedia();
+restoreMediaVolume();
 statusEl.textContent = 'Reprise de la lecture';
 return;
 }
@@ -917,11 +993,11 @@ stopSpeechRecognition();
 recognition = new SR();
 recognition.lang = 'fr-FR';
 recognition.continuous = true;
-recognition.interimResults = false;
+recognition.interimResults = true;
 recognition.onstart = () => {
 isListening = true;
 statusEl.textContent = Date.now() < awakeUntil
-? 'Miku vous ecoute...'
+? 'Miku vous ecoute (son a 10%)...'
 : 'En veille (dites Miku)...';
 };
 recognition.onresult = (e) => {
@@ -929,7 +1005,13 @@ const last = e.results.length - 1;
 const resultList = e.results[last];
 const alt = resultList ? resultList[0] : null;
 const transcript = alt ? alt.transcript : '';
-if (transcript) {
+if (!transcript) return;
+// Atténuation immédiate dès que le mot-clé "Miku" est entendu (même en cours de phrase)
+const lowT = normalizePlain(transcript);
+if (lowT.includes('miku') || lowT.includes('mikou') || lowT.includes('micou') || lowT.includes('miko')) {
+duckMediaVolume(10000);
+}
+if (resultList.isFinal) {
 processQuestion(transcript, true);
 }
 };
@@ -956,12 +1038,13 @@ isListening = false;
 }
 document.getElementById('btnMic').addEventListener('click', () => {
 awakeUntil = Date.now() + 10000;
+duckMediaVolume(10000);
 if (!isListening) {
 autoStandby = true;
 btnAuto.classList.add('active');
 startStandbyMic();
 } else {
-statusEl.textContent = 'Miku vous ecoute...';
+statusEl.textContent = 'Miku vous ecoute (son a 10%)...';
 }
 });
 btnAuto.addEventListener('click', () => {
@@ -971,6 +1054,7 @@ if (autoStandby) {
 startStandbyMic();
 } else {
 stopSpeechRecognition();
+restoreMediaVolume();
 statusEl.textContent = 'Micro coupe';
 }
 });
@@ -1294,6 +1378,9 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+
+
 
 
 
