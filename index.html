@@ -47,7 +47,7 @@
       max-width: 420px;
       margin: 0 auto;
       z-index: 45;
-      background: rgba(6, 26, 48, 0.92);
+      background: rgba(6, 26, 48, 0.94);
       border: 1px solid #00d9ff;
       border-radius: 16px;
       padding: 14px 16px;
@@ -168,6 +168,7 @@
   <script src="three-vrm.min.js"></script>
 
   <script>
+  try {
     const stage = document.getElementById('stage');
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
@@ -227,7 +228,7 @@
         opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
         voiceSelect.appendChild(opt);
       });
-      if (prev && availableVoices.at(prev)) {
+      if (prev && availableVoices[prev]) {
         voiceSelect.value = prev;
       } else {
         const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
@@ -269,7 +270,7 @@
       }, fallbackMs);
 
       if (!('speechSynthesis' in window)) {
-        statusEl.textContent = 'Synth\u00e8se vocale non support\u00e9e';
+        statusEl.textContent = 'Synthese vocale non supportee';
         return;
       }
 
@@ -279,7 +280,7 @@
 
         const segments = text.match(/[^.!?,;:]+[.!?,;:]*/g) || [text];
         const idx = parseInt(voiceSelect.value, 10);
-        const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
+        const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
 
         let currentIdx = 0;
         function speakNextSegment() {
@@ -290,7 +291,7 @@
             if (autoStandby) startStandbyMic();
             return;
           }
-          const raw = segments.at(currentIdx++);
+          const raw = segments[currentIdx++];
           const clean = raw.trim();
           if (!clean) { speakNextSegment(); return; }
 
@@ -392,7 +393,7 @@ const stopWords = ['meteo', 'quel', 'temps', 'fait', 'il', 'a', 'au', 'aux', 'su
 const words = stripPunctuation(plain).split(' ');
 const kept = [];
 for (let i = 0; i < words.length; i++) {
-const w = words.at(i);
+const w = words[i];
 if (w && stopWords.indexOf(w) === -1) {
 kept.push(w);
 }
@@ -435,14 +436,14 @@ wcForecast.textContent = '';
 if (daily && Array.isArray(daily.time)) {
 const count = Math.min(3, daily.time.length);
 for (let i = 0; i < count; i++) {
-const dStr = daily.time.at(i);
+const dStr = daily.time[i];
 const dDate = new Date(dStr + 'T12:00:00');
 const dayLabel = i === 0
 ? 'Auj.'
 : dDate.toLocaleDateString('fr-FR', { weekday: 'short' });
-const dMeta = getWeatherMeta(daily.weather_code.at(i) || 0);
-const tMax = Math.round(daily.temperature_2m_max.at(i));
-const tMin = Math.round(daily.temperature_2m_min.at(i));
+const dMeta = getWeatherMeta(daily.weather_code[i] || 0);
+const tMax = Math.round(daily.temperature_2m_max[i]);
+const tMin = Math.round(daily.temperature_2m_min[i]);
 const cell = document.createElement('div');
 cell.className = 'wc-day';
 const dNameEl = document.createElement('div');
@@ -481,7 +482,7 @@ const geoUrl = 'open-meteo.com'
 const gRes = await fetch(geoUrl);
 if (gRes.ok) {
 const gData = await gRes.json();
-const hit = (gData && Array.isArray(gData.results) && gData.results.length) ? gData.results.at(0) : null;
+const hit = (gData && Array.isArray(gData.results) && gData.results.length) ? gData.results[0] : null;
 if (hit) {
 loc = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
 }
@@ -515,10 +516,10 @@ renderGoogleWeatherCard(loc.name, cur, daily);
 const meta = getWeatherMeta(cur.weather_code || 0);
 const tNow = Math.round(cur.temperature_2m);
 const tMax = (daily && Array.isArray(daily.temperature_2m_max) && daily.temperature_2m_max.length)
-? Math.round(daily.temperature_2m_max.at(0))
+? Math.round(daily.temperature_2m_max[0])
 : null;
 const tMin = (daily && Array.isArray(daily.temperature_2m_min) && daily.temperature_2m_min.length)
-? Math.round(daily.temperature_2m_min.at(0))
+? Math.round(daily.temperature_2m_min[0])
 : null;
 let vocal = 'A ' + loc.name + ', il fait actuellement ' + tNow + ' degres avec un ' + meta.label + '.';
 if (tMax !== null && tMin !== null) {
@@ -540,7 +541,7 @@ const words = rawText.trim().split(' ');
 let found = false;
 const keptWords = [];
 for (let i = 0; i < words.length; i++) {
-const w = words.at(i);
+const w = words[i];
 const cleanWord = stripPunctuation(w).toLowerCase();
 if (wakeVariants.indexOf(cleanWord) !== -1) {
 found = true;
@@ -656,7 +657,7 @@ speakFrench(calcReply, false);
 return;
 }
 triggerAnimation('nod', 2.0);
-const reply = chatReplies.at(Math.floor(Math.random() * chatReplies.length));
+const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply, false);
 }
 document.getElementById('btnTest').addEventListener('click', () => {
@@ -694,8 +695,8 @@ statusEl.textContent = Date.now() < awakeUntil
 };
 recognition.onresult = (e) => {
 const last = e.results.length - 1;
-const resultList = e.results.item(last);
-const alt = resultList ? resultList.item(0) : null;
+const resultList = e.results[last];
+const alt = resultList ? resultList[0] : null;
 const transcript = alt ? alt.transcript : '';
 if (transcript) {
 processQuestion(transcript, true);
@@ -778,7 +779,7 @@ scene.add(ringOuter);
 let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
 renderer.domElement.addEventListener('touchstart', (e) => {
 if (e.touches.length === 1) {
-const t0 = e.touches.item(0);
+const t0 = e.touches[0];
 lastX = t0 ? t0.clientX : null;
 touchMoved = false;
 }
@@ -788,7 +789,7 @@ startStandbyMic();
 });
 renderer.domElement.addEventListener('touchmove', (e) => {
 if (e.touches.length === 1 && lastX !== null) {
-const t0 = e.touches.item(0);
+const t0 = e.touches[0];
 if (t0) {
 const dx = t0.clientX - lastX;
 if (Math.abs(dx) > 4) touchMoved = true;
@@ -809,7 +810,7 @@ document.exitFullscreen().catch(() => {});
 }
 } else {
 const tapAnims = ['wave', 'happyJump', 'nod'];
-const pick = tapAnims.at(Math.floor(Math.random() * tapAnims.length));
+const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
 triggerAnimation(pick, 2.2);
 }
 }
@@ -1060,3 +1061,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+} catch (err) {
+statusEl.textContent = 'Erreur JS : ' + (err && err.message ? err.message : err);
+}
