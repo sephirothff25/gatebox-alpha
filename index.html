@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO DIRECTE PAR NOM DE VILLE (WTTR.IN)
+    // 2. METEO VIA OPEN-METEO (GEOCODAGE + PREVISIONS)
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -262,39 +262,48 @@
       return kept.join(' ').trim() || 'Paris';
     }
 
+    function weatherCodeToText(code) {
+      if (code === 0) return 'un ciel degage';
+      if (code === 1 || code === 2) return 'un ciel partiellement nuageux';
+      if (code === 3) return 'un temps couvert';
+      if (code === 45 || code === 48) return 'du brouillard';
+      if (code >= 51 && code <= 67) return 'de la pluie';
+      if (code >= 71 && code <= 77) return 'de la neige';
+      if (code >= 80 && code <= 82) return 'des averses';
+      return "de l'orage";
+    }
+
     async function handleWeather(rawQuery) {
       triggerAnimation('think', 2.0);
       const city = extractCityName(rawQuery);
       statusEl.textContent = 'Recherche meteo pour ' + city + '...';
 
       try {
-        const url = 'https://wttr.in' + encodeURIComponent(city) + '?format=j1&lang=fr';
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
+        const geoUrl = 'https://open-meteo.com' + encodeURIComponent(city) + '&count=1&language=fr&format=json';
+        const geoRes = await fetch(geoUrl);
+        if (!geoRes.ok) throw new Error('Geocodage HTTP ' + geoRes.status);
+        const geoData = await geoRes.json();
 
-        const cur = data && Array.isArray(data.current_condition) ? data.current_condition[0] : null;
-        if (!cur || !cur.temp_C) throw new Error('Donnees meteo vides');
+        if (!geoData || !Array.isArray(geoData.results) || !geoData.results.length) {
+          speakFrench("Je n'ai pas trouve la ville " + city + ".");
+          return;
+        }
 
-        const temp = cur.temp_C;
-        const descFr = (cur.lang_fr && cur.lang_fr[0] && cur.lang_fr[0].value)
-          ? cur.lang_fr[0].value.toLowerCase()
-          : (cur.weatherDesc && cur.weatherDesc[0] ? cur.weatherDesc[0].value.toLowerCase() : '');
-
-        const area = (data.nearest_area && data.nearest_area[0] && data.nearest_area[0].areaName && data.nearest_area[0].areaName[0])
-          ? data.nearest_area[0].areaName[0].value
-          : city;
-
-        triggerAnimation('nod', 2.0);
-        if (descFr) {
-speakFrench('A ' + area + ', il fait actuellement ' + temp + ' degres, ' + descFr + '.');
-} else {
-speakFrench('A ' + area + ', il fait actuellement ' + temp + ' degres.');
-}
+        const place = geoData.results[0];
+const lat = Number(place.latitude).toFixed(4);
+const lon = Number(place.longitude).toFixed(4);
+const weatherUrl = 'open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true';
+const weatherRes = await fetch(weatherUrl);
+if (!weatherRes.ok) throw new Error('Meteo HTTP ' + weatherRes.status);
+const weatherData = await weatherRes.json();
+const cur = weatherData.current_weather;
+const temp = Math.round(cur.temperature);
+const ciel = weatherCodeToText(cur.weathercode);
+triggerAnimation('nod', 2.0);
+speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 } catch (err) {
 const msg = err && err.message ? err.message : 'erreur';
-speakFrench("Desolee, je n'arrive pas a recuperer la meteo pour " + city + ".");
-statusEl.textContent = 'Erreur meteo : ' + msg;
+speakFrench("Desolee, impossible d'obtenir la meteo : " + msg);
 }
 }
 // =========================================================
@@ -829,7 +838,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
 
 
 
