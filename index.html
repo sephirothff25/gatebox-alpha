@@ -40,22 +40,6 @@
     }
     button.active { background: #00d9ff; color: #000000; }
 
-    #weatherBox {
-      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
-      z-index: 45;
-      min-width: 240px; max-width: 90%;
-      background: rgba(0, 24, 48, 0.92);
-      border: 1px solid #00d9ff;
-      border-radius: 14px; padding: 12px 16px;
-      text-align: center;
-      box-shadow: 0 0 18px rgba(0, 217, 255, 0.3);
-      display: none;
-    }
-    #weatherBox.show { display: block; }
-    #wTitle { font-size: 15px; font-weight: bold; color: #7ee8ff; margin-bottom: 4px; }
-    #wTemp { font-size: 32px; font-weight: bold; color: #ffffff; margin: 2px 0; }
-    #wDesc { font-size: 13px; color: #b8ecff; }
-
     #status {
       position: fixed; bottom: 14px; left: 10px; right: 10px;
       z-index: 50; text-align: center; font-size: 13px;
@@ -79,12 +63,6 @@
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
     <input id="sayInput" type="text" placeholder="Parler a Miku..." style="flex:1; min-width:100px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
-  </div>
-
-  <div id="weatherBox">
-    <div id="wTitle">Meteo</div>
-    <div id="wTemp">--</div>
-    <div id="wDesc"></div>
   </div>
 
   <div id="stage"></div>
@@ -113,11 +91,6 @@
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
-    const weatherBox = document.getElementById('weatherBox');
-    const wTitle = document.getElementById('wTitle');
-    const wTemp = document.getElementById('wTemp');
-    const wDesc = document.getElementById('wDesc');
-    let weatherTimer = null;
 
     let isSpeaking = false;
     let isListening = false;
@@ -135,17 +108,6 @@
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec;
-    }
-
-    function showWeatherCard(cityName, tempC, descText) {
-      wTitle.textContent = 'Meteo - ' + cityName;
-      wTemp.textContent = tempC + String.fromCharCode(176) + 'C';
-      wDesc.textContent = descText;
-      weatherBox.classList.add('show');
-      if (weatherTimer) clearTimeout(weatherTimer);
-      weatherTimer = setTimeout(() => {
-        weatherBox.classList.remove('show');
-      }, 12000);
     }
 
     // =========================================================
@@ -275,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. GEOCODAGE FRANCE (API ADRESSE GOUV) + MONDE & METEO
+    // 2. METEO DIRECTE PAR NOM DE VILLE (WTTR.IN)
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -293,101 +255,46 @@
 
       const words = plain.split(' ');
       const kept = [];
-for (let i = 0; i < words.length; i++) {
-const w = words[i].replace(/^-+|-+$/g, '');
-if (w && stopWords.indexOf(w) === -1) kept.push(w);
-}
-return kept.join(' ').trim() || 'paris';
-}
-function weatherCodeToText(code) {
-if (code === 0) return 'un ciel degage';
-if (code === 1 || code === 2) return 'un ciel partiellement nuageux';
-if (code === 3) return 'un temps couvert';
-if (code === 45 || code === 48) return 'du brouillard';
-if (code >= 51 && code <= 67) return 'de la pluie';
-if (code >= 71 && code <= 77) return 'de la neige';
-if (code >= 80 && code <= 82) return 'des averses';
-return "de l'orage";
-}
-async function findCityCoordinates(city) {
-const q = encodeURIComponent(city);
-const errs = [];
-// 1. Base Adresse Nationale (toutes communes & villages de France)
-try {
-const urlFr = 'data.gouv.fr' + q + '&type=municipality&limit=1';
-const resFr = await fetch(urlFr);
-if (resFr.ok) {
-const dataFr = await resFr.json();
-if (dataFr && Array.isArray(dataFr.features) && dataFr.features.length) {
-const f = dataFr.features[0];
-return {
-place: {
-name: f.properties.city || f.properties.name || city,
-latitude: f.geometry.coordinates[1],
-longitude: f.geometry.coordinates[0]
-},
-diag: ''
-};
-}
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i].replace(/^-+|-+$/g, '');
+        if (w && stopWords.indexOf(w) === -1) kept.push(w);
+      }
+      return kept.join(' ').trim() || 'Paris';
+    }
+
+    async function handleWeather(rawQuery) {
+      triggerAnimation('think', 2.0);
+      const city = extractCityName(rawQuery);
+      statusEl.textContent = 'Recherche meteo pour ' + city + '...';
+
+      try {
+        const url = 'https://wttr.in' + encodeURIComponent(city) + '?format=j1&lang=fr';
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        const cur = data && Array.isArray(data.current_condition) ? data.current_condition[0] : null;
+        if (!cur || !cur.temp_C) throw new Error('Donnees meteo vides');
+
+        const temp = cur.temp_C;
+        const descFr = (cur.lang_fr && cur.lang_fr[0] && cur.lang_fr[0].value)
+          ? cur.lang_fr[0].value.toLowerCase()
+          : (cur.weatherDesc && cur.weatherDesc[0] ? cur.weatherDesc[0].value.toLowerCase() : '');
+
+        const area = (data.nearest_area && data.nearest_area[0] && data.nearest_area[0].areaName && data.nearest_area[0].areaName[0])
+          ? data.nearest_area[0].areaName[0].value
+          : city;
+
+        triggerAnimation('nod', 2.0);
+        if (descFr) {
+speakFrench('A ' + area + ', il fait actuellement ' + temp + ' degres, ' + descFr + '.');
 } else {
-errs.push('Gouv:' + resFr.status);
+speakFrench('A ' + area + ', il fait actuellement ' + temp + ' degres.');
 }
-} catch (e) {
-errs.push('Gouv:' + (e.message || 'err'));
-}
-// 2. Open-Meteo Geocoding (villes internationales)
-try {
-const urlWorld = 'open-meteo.com' + q + '&count=1&language=fr&format=json';
-const resWorld = await fetch(urlWorld);
-if (resWorld.ok) {
-const dataWorld = await resWorld.json();
-if (dataWorld && Array.isArray(dataWorld.results) && dataWorld.results.length) {
-const r = dataWorld.results[0];
-return {
-place: {
-name: r.name || city,
-latitude: r.latitude,
-longitude: r.longitude
-},
-diag: ''
-};
-}
-} else {
-errs.push('OM:' + resWorld.status);
-}
-} catch (e) {
-errs.push('OM:' + (e.message || 'err'));
-}
-return { place: null, diag: errs.join(' | ') };
-}
-async function handleWeather(rawQuery) {
-triggerAnimation('think', 2.0);
-const city = extractCityName(rawQuery);
-statusEl.textContent = 'Recherche meteo pour ' + city + '...';
-const found = await findCityCoordinates(city);
-if (!found.place) {
-speakFrench("Je n'ai pas trouve la ville " + city + ".");
-statusEl.textContent = 'Ville introuvable (' + city + ') ' + found.diag;
-return;
-}
-const place = found.place;
-const lat = Number(place.latitude).toFixed(4);
-const lon = Number(place.longitude).toFixed(4);
-try {
-const wUrl = 'open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true';
-const wRes = await fetch(wUrl);
-if (!wRes.ok) throw new Error('HTTP ' + wRes.status);
-const wData = await wRes.json();
-const cur = wData.current_weather;
-const temp = Math.round(cur.temperature);
-const ciel = weatherCodeToText(cur.weathercode);
-showWeatherCard(place.name, temp, ciel.charAt(0).toUpperCase() + ciel.slice(1));
-triggerAnimation('nod', 2.0);
-speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 } catch (err) {
 const msg = err && err.message ? err.message : 'erreur';
-speakFrench("Erreur meteo : " + msg);
-statusEl.textContent = 'Erreur meteo (' + place.name + ') : ' + msg;
+speakFrench("Desolee, je n'arrive pas a recuperer la meteo pour " + city + ".");
+statusEl.textContent = 'Erreur meteo : ' + msg;
 }
 }
 // =========================================================
