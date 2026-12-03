@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. METEO VIA JSONP + XHR + FETCH (CONTOURNEMENT BLOCAGE)
+    // 2. METEO VIA OPEN-METEO (CURRENT + HOURLY FALLBACK)
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -273,54 +273,25 @@
       return "de l'orage";
     }
 
-    function loadJsonp(url, callbackParam) {
+    function getJsonXHR(url) {
       return new Promise((resolve, reject) => {
-        const cbName = 'mikuCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-        const script = document.createElement('script');
-        const timer = setTimeout(() => {
-          cleanup();
-          reject(new Error('Delai depasse'));
-        }, 6000);
-
-        function cleanup() {
-          clearTimeout(timer);
-          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
-
-        window[cbName] = function(data) {
-          cleanup();
-          resolve(data);
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 7000;
+        xhr.onload = function() {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (e) {
+              reject(new Error('JSON invalide'));
+            }
+          } else {
+            reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+          }
         };
-
-        script.onerror = function() {
-cleanup();
-reject(new Error('Script bloque'));
-};
-const sep = url.indexOf('?') === -1 ? '?' : '&';
-script.src = url + sep + callbackParam + '=' + cbName;
-document.body.appendChild(script);
-});
-}
-function getJsonXHR(url) {
-return new Promise((resolve, reject) => {
-const xhr = new XMLHttpRequest();
-xhr.open('GET', url, true);
-xhr.timeout = 6000;
-xhr.onload = function() {
-if (xhr.status >= 200 && xhr.status < 300) {
-try {
-resolve(JSON.parse(xhr.responseText));
-} catch (e) {
-reject(new Error('JSON invalide'));
-}
-} else {
-reject(new Error('HTTP ' + xhr.status));
-}
-};
-xhr.onerror = function() { reject(new Error('Reseau XHR')); };
-xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
-xhr.send();
+        xhr.onerror = function() { reject(new Error('Reseau XHR')); };
+        xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
+        xhr.send();
 });
 }
 async function findCoords(city) {
@@ -342,18 +313,7 @@ const presets = {
 };
 if (presets[city]) return presets[city];
 const q = encodeURIComponent(city);
-// 1. JSONP Nominatim (contourne fetch/CORS)
-try {
-const nom = await loadJsonp('openstreetmap.org' + q + '&format=json&limit=1', 'json_callback');
-if (Array.isArray(nom) && nom.length) {
-return {
-name: (nom[0].display_name || city).split(',')[0],
-lat: parseFloat(nom[0].lat),
-lon: parseFloat(nom[0].lon)
-};
-}
-} catch (e) {}
-// 2. XHR API Adresse Etat Francais
+// 1. Base Adresse Nationale (communes de France)
 try {
 const d = await getJsonXHR('data.gouv.fr' + q + '&type=municipality&limit=1');
 if (d && d.features && d.features.length) {
@@ -361,11 +321,19 @@ const f = d.features[0];
 return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
 }
 } catch (e) {}
-// 3. XHR Open-Meteo Geocoding
+// 2. Open-Meteo Geocoding (monde)
 try {
 const d = await getJsonXHR('open-meteo.com' + q + '&count=1&language=fr&format=json');
 if (d && d.results && d.results.length) {
 return { name: d.results[0].name, lat: d.results[0].latitude, lon: d.results[0].longitude };
+}
+} catch (e) {}
+// 3. Photon (Komoot)
+try {
+const d = await getJsonXHR('komoot.io' + q + '&limit=1');
+if (d && d.features && d.features.length) {
+const f = d.features[0];
+return { name: f.properties.name || city, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
 }
 } catch (e) {}
 return null;
@@ -382,13 +350,27 @@ return;
 const lat = Number(place.lat).toFixed(4);
 const lon = Number(place.lon).toFixed(4);
 try {
-const wData = await getJsonXHR('open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true');
-const cur = wData.current_weather;
+const wUrl = 'open-meteo.com' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code';
+const wData = await getJsonXHR(wUrl);
+if (wData && wData.current && typeof wData.current.temperature_2m === 'number') {
+const temp = Math.round(wData.current.temperature_2m);
+const ciel = weatherCodeToText(wData.current.weather_code);
+triggerAnimation('nod', 2.0);
+speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
+return;
+}
+} catch (e1) {
+try {
+const wUrl2 = 'open-meteo.com' + lat + '&longitude=' + lon + '&current_weather=true';
+const wData2 = await getJsonXHR(wUrl2);
+const cur = wData2.current_weather;
 triggerAnimation('nod', 2.0);
 speakFrench('A ' + place.name + ', il fait actuellement ' + Math.round(cur.temperature) + ' degres avec ' + weatherCodeToText(cur.weathercode) + '.');
-} catch (err) {
-const msg = err && err.message ? err.message : 'erreur';
+return;
+} catch (e2) {
+const msg = e2 && e2.message ? e2.message : 'erreur';
 speakFrench('Erreur meteo : ' + msg);
+}
 }
 }
 // =========================================================
