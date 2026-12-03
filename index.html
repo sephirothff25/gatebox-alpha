@@ -237,7 +237,7 @@
     }
 
     // =========================================================
-    // 2. GEOCODAGE MONDIAL & METEO (OPEN-METEO + MET NORWAY)
+    // 2. GEOCODAGE COMMUNES FRANCE (API GOUV) + MONDE & METEO
     // =========================================================
     function extractCityName(rawQuery) {
       const plain = rawQuery
@@ -277,28 +277,40 @@
         'bordeaux': { name: 'Bordeaux', latitude: 44.8378, longitude: -0.5792 },
         'lille': { name: 'Lille', latitude: 50.6292, longitude: 3.0573 },
         'rennes': { name: 'Rennes', latitude: 48.1173, longitude: -1.6778 },
-        'reims': { name: 'Reims', latitude: 49.2583, longitude: 4.0317 },
-        'toulon': { name: 'Toulon', latitude: 43.1242, longitude: 5.9280 },
-        'grenoble': { name: 'Grenoble', latitude: 45.1885, longitude: 5.7245 },
-'dijon': { name: 'Dijon', latitude: 47.3220, longitude: 5.0415 },
-'angers': { name: 'Angers', latitude: 47.4784, longitude: -0.5632 },
-'nimes': { name: 'Nimes', latitude: 43.8367, longitude: 4.3601 },
-'tours': { name: 'Tours', latitude: 47.3941, longitude: 0.6848 },
-'metz': { name: 'Metz', latitude: 49.1193, longitude: 6.1757 },
-'nancy': { name: 'Nancy', latitude: 48.6921, longitude: 6.1844 },
-'orleans': { name: 'Orleans', latitude: 47.9029, longitude: 1.9093 },
-'rouen': { name: 'Rouen', latitude: 49.4432, longitude: 1.0999 },
-'caen': { name: 'Caen', latitude: 49.1829, longitude: -0.3707 },
-'brest': { name: 'Brest', latitude: 48.3904, longitude: -4.4861 },
-'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
-'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
-'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
+        'tokyo': { name: 'Tokyo', latitude: 35.6762, longitude: 139.6503 },
+        'londres': { name: 'Londres', latitude: 51.5074, longitude: -0.1278 },
+        'new york': { name: 'New York', latitude: 40.7128, longitude: -74.0060 },
 'bruxelles': { name: 'Bruxelles', latitude: 50.8503, longitude: 4.3517 },
 'geneve': { name: 'Geneve', latitude: 46.2044, longitude: 6.1432 },
 'montreal': { name: 'Montreal', latitude: 45.5017, longitude: -73.5673 }
 };
-if (presetCities[city]) return presetCities[city];
-// 1. Photon (Komoot / OpenStreetMap) - rapide et sans blocage CORS
+if (presetCities[city]) return { place: presetCities[city], diag: '' };
+const errors = [];
+// 1. API officielle des 35 000 communes de France (geo.api.gouv.fr)
+try {
+const gouvUrl = 'api.gouv.fr' +
+encodeURIComponent(city) +
+'&fields=nom,centre&boost=population&limit=1';
+const gRes = await fetch(gouvUrl);
+if (gRes.ok) {
+const gData = await gRes.json();
+if (Array.isArray(gData) && gData.length && gData[0].centre && Array.isArray(gData[0].centre.coordinates)) {
+return {
+place: {
+name: gData[0].nom || city,
+latitude: Number(gData[0].centre.coordinates[1]),
+longitude: Number(gData[0].centre.coordinates[0])
+},
+diag: ''
+};
+}
+} else {
+errors.push('Gouv:' + gRes.status);
+}
+} catch (e) {
+errors.push('Gouv:err');
+}
+// 2. Photon (Komoot) pour les villes etrangeres
 try {
 const phRes = await fetch(
 'komoot.io' +
@@ -316,12 +328,16 @@ const lat = Number(feat.geometry.coordinates[1]);
 const props = feat.properties || {};
 const label = props.name || props.city || city;
 if (!isNaN(lat) && !isNaN(lon)) {
-return { name: label, latitude: lat, longitude: lon };
+return { place: { name: label, latitude: lat, longitude: lon }, diag: '' };
 }
 }
+} else {
+errors.push('Photon:' + phRes.status);
 }
-} catch (e) {}
-// 2. Open-Meteo Geocoding
+} catch (e) {
+errors.push('Photon:err');
+}
+// 3. Open-Meteo Geocoding
 try {
 const geoRes = await fetch(
 'open-meteo.com' +
@@ -333,33 +349,21 @@ const geoData = await geoRes.json();
 if (geoData.results && geoData.results.length) {
 const r = geoData.results[0];
 return {
+place: {
 name: r.name || city,
 latitude: Number(r.latitude),
 longitude: Number(r.longitude)
+},
+diag: ''
 };
 }
+} else {
+errors.push('OM:' + geoRes.status);
 }
-} catch (e) {}
-// 3. Nominatim (OpenStreetMap)
-try {
-const nomRes = await fetch(
-'openstreetmap.org' +
-encodeURIComponent(city) +
-'&format=json&limit=1&accept-language=fr'
-);
-if (nomRes.ok) {
-const nomData = await nomRes.json();
-if (Array.isArray(nomData) && nomData.length) {
-const label = (nomData[0].display_name || city).split(',')[0];
-return {
-name: label,
-latitude: parseFloat(nomData[0].lat),
-longitude: parseFloat(nomData[0].lon)
-};
+} catch (e) {
+errors.push('OM:err');
 }
-}
-} catch (e) {}
-return null;
+return { place: null, diag: errors.join(', ') };
 }
 async function fetchFromOpenMeteo(place) {
 const lat = place.latitude.toFixed(4);
@@ -414,9 +418,12 @@ async function handleWeather(rawQuery) {
 triggerAnimation('think', 2.0);
 const city = extractCityName(rawQuery);
 statusEl.textContent = 'Recherche meteo pour ' + city + '...';
-const place = await findCityCoordinates(city);
+const found = await findCityCoordinates(city);
+const place = found ? found.place : null;
 if (!place || isNaN(place.latitude) || isNaN(place.longitude)) {
+const extra = found && found.diag ? ' (' + found.diag + ')' : '';
 speakFrench("Je n'ai pas trouve la ville " + city + " pour la meteo.");
+statusEl.textContent = "Ville introuvable : " + city + extra;
 return;
 }
 try {
@@ -971,7 +978,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
 
 
 
