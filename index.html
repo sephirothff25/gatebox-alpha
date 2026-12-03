@@ -293,7 +293,6 @@
 
       const words = plain.split(' ');
       const kept = [];
-Utilisez le code avec précaution.
 for (let i = 0; i < words.length; i++) {
 const w = words[i].replace(/^-+|-+$/g, '');
 if (w && stopWords.indexOf(w) === -1) kept.push(w);
