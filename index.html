@@ -305,7 +305,6 @@
           u.onstart = () => { isSpeaking = true; };
           u.onend = () => {
             const lastChar = clean.slice(-1);
-Utilisez le code avec précaution.
 const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
 const pauseMs = isEndSentence ? 300 : 140;
 if (currentIdx < segments.length) {
