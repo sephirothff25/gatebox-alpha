@@ -168,7 +168,7 @@
       isSpeaking = true;
       stopSpeechRecognition();
 
-      const fallbackMs = Math.max(2500, text.length * 85);
+      const fallbackMs = Math.max(3000, text.length * 90);
       const stopTimer = setTimeout(() => {
         isSpeaking = false;
         if (!keepAwakeAfter) awakeUntil = 0;
@@ -237,11 +237,11 @@
     }
 
     // =========================================================
-    // 2. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
+    // 2. OUTILS RESEAU & URLS ASSEMBLEES (ANTI-COUPURE)
     // =========================================================
     function buildApiUrl(hostParts, path, paramsObj) {
       const host = hostParts.join('.');
-      const base = 'https://' + host + '/' + path;
+      const base = ['https:/', host, path].join('/');
       const usp = new URLSearchParams();
       for (const k in paramsObj) {
         if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
@@ -259,6 +259,31 @@
         .replace(/[?!.,;:']/g, ' ');
     }
 
+    function getJsonXHR(url) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 8000;
+        xhr.onload = function() {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (e) {
+              reject(new Error('JSON invalide'));
+            }
+          } else {
+            reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+          }
+        };
+        xhr.onerror = function() { reject(new Error('Reseau XHR')); };
+        xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
+        xhr.send();
+      });
+    }
+
+    // =========================================================
+    // 3. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
+    // =========================================================
     function extractCityName(rawQuery) {
       const plain = normalizePlain(rawQuery);
 
@@ -267,49 +292,25 @@
         'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
         'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
         'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
-        'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
-      ];
-
-      const words = plain.split(' ');
-      const kept = [];
-      for (let i = 0; i < words.length; i++) {
-        const w = words[i].replace(/^-+|-+$/g, '');
-        if (w && stopWords.indexOf(w) === -1) kept.push(w);
-      }
-      return kept.join(' ').trim() || 'paris';
-    }
-
-    function weatherCodeToText(code) {
-      if (code === 0) return 'un ciel degage';
-      if (code === 1 || code === 2) return 'un ciel partiellement nuageux';
-      if (code === 3) return 'un temps couvert';
-      if (code === 45 || code === 48) return 'du brouillard';
-      if (code >= 51 && code <= 67) return 'de la pluie';
-      if (code >= 71 && code <= 77) return 'de la neige';
-      if (code >= 80 && code <= 82) return 'des averses';
-      return "de l'orage";
-    }
-
-    function getJsonXHR(url) {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-xhr.timeout = 8000;
-xhr.onload = function() {
-if (xhr.status >= 200 && xhr.status < 300) {
-try {
-resolve(JSON.parse(xhr.responseText));
-} catch (e) {
-reject(new Error('JSON invalide'));
+'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
+];
+const words = plain.split(' ');
+const kept = [];
+for (let i = 0; i < words.length; i++) {
+const w = words[i].replace(/^-+|-+$/g, '');
+if (w && stopWords.indexOf(w) === -1) kept.push(w);
 }
-} else {
-reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+return kept.join(' ').trim() || 'paris';
 }
-};
-xhr.onerror = function() { reject(new Error('Reseau XHR')); };
-xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
-xhr.send();
-});
+function weatherCodeToText(code) {
+if (code === 0) return 'un ciel degage';
+if (code === 1 || code === 2) return 'un ciel partiellement nuageux';
+if (code === 3) return 'un temps couvert';
+if (code === 45 || code === 48) return 'du brouillard';
+if (code >= 51 && code <= 67) return 'de la pluie';
+if (code >= 71 && code <= 77) return 'de la neige';
+if (code >= 80 && code <= 82) return 'des averses';
+return "de l'orage";
 }
 async function findCoords(city) {
 const presets = {
@@ -436,12 +437,98 @@ speakFrench('Erreur meteo : ' + msg);
 }
 }
 // =========================================================
-// 3. MOT-CLE "MIKU" & DIALOGUE LOCAL
+// 4. BASE DE CONNAISSANCES WIKIPEDIA (FR)
+// =========================================================
+function extractWikiTopic(rawQuery) {
+let cleaned = rawQuery
+.replace(/[?!.,;:]/g, ' ')
+.replace(/\b(miku|qu'est-ce que|qu'est ce que|qu'est-ce qu'|qu'est ce qu'|c'est quoi|qui est|qui etait|qui était|definition de|définition de|definition|définition|explique-moi|explique moi|explique|parle-moi de|parle moi de|parle de|wikipedia|wikipédia|recherche|cherche|infos sur|information sur|informations sur|le|la|les|l'|un|une|des|du|de|d')\b/gi, ' ')
+.replace(/\s+/g, ' ')
+.trim();
+return cleaned;
+}
+function cleanWikiExtract(rawExtract) {
+if (!rawExtract) return '';
+let txt = rawExtract
+.replace(/\([^)]*\)/g, '')
+.replace(/\s+/g, ' ')
+.replace(/\s+([.,;:])/g, '$1')
+.trim();
+const sentences = txt.match(/[^.!?]+[.!?]+/g) || [txt];
+let summary = sentences.slice(0, 2).join(' ').trim();
+if (summary.length > 340) {
+summary = summary.slice(0, 337).replace(/\s+\S*$/, '') + '...';
+}
+return summary;
+}
+async function handleWikipedia(rawQuery) {
+triggerAnimation('think', 2.2);
+const topic = extractWikiTopic(rawQuery);
+if (!topic) {
+speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
+return;
+}
+statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
+try {
+// 1. Recherche du titre exact de l'article
+const searchUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
+action: 'query',
+list: 'search',
+srsearch: topic,
+srlimit: 1,
+format: 'json',
+origin: '*'
+});
+const searchData = await getJsonXHR(searchUrl);
+const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
+? searchData.query.search
+: [];
+if (!hits.length) {
+speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
+return;
+}
+const bestTitle = hits[0].title;
+// 2. Recuperation du resume introductif
+const extractUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
+action: 'query',
+prop: 'extracts',
+exintro: 1,
+explaintext: 1,
+redirects: 1,
+titles: bestTitle,
+format: 'json',
+origin: '*'
+});
+const extractData = await getJsonXHR(extractUrl);
+const pages = (extractData && extractData.query && extractData.query.pages)
+? extractData.query.pages
+: {};
+let rawText = '';
+for (const pageId in pages) {
+if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
+rawText = pages[pageId].extract;
+break;
+}
+}
+const summary = cleanWikiExtract(rawText);
+if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
+speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
+return;
+}
+triggerAnimation('nod', 2.2);
+speakFrench(summary);
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
+speakFrench('Erreur Wikipedia : ' + msg);
+}
+}
+// =========================================================
+// 5. MOT-CLE "MIKU" & DIALOGUE LOCAL
 // =========================================================
 const chatReplies = [
-"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo ou un calcul.",
+"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, un calcul ou une question Wikipedia.",
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
-"Je suis la pour vous tenir compagnie. Que souhaitez-vous faire ?"
+"Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ?"
 ];
 function stripPunctuation(str) {
 let out = '';
@@ -495,6 +582,18 @@ return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virg
 } catch (e) {}
 return null;
 }
+function isWikiQuery(plain) {
+const triggers = [
+'c est quoi', 'qu est ce que', 'qu est ce qu', 'qui est', 'qui etait',
+'definition', 'explique', 'parle moi de', 'parle de', 'wikipedia',
+'recherche', 'cherche', 'infos sur', 'information sur', 'informations sur',
+'que sais tu sur', 'connais tu'
+];
+for (let i = 0; i < triggers.length; i++) {
+if (plain.includes(triggers[i])) return true;
+}
+return false;
+}
 function processQuestion(rawText, fromVoice = false) {
 let q = rawText.trim();
 if (fromVoice) {
@@ -514,6 +613,7 @@ q = extracted;
 }
 awakeUntil = 0;
 const low = q.toLowerCase();
+const plain = normalizePlain(q);
 if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
 handleWeather(q);
 return;
@@ -543,7 +643,7 @@ triggerAnimation('happyJump', 2.0);
 speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?");
 return;
 }
-if (low.includes('qui es-tu') || low.includes('ton nom') || low.includes('presente-toi')) {
+if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
 triggerAnimation('wave', 2.5);
 speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
 return;
@@ -566,6 +666,10 @@ triggerAnimation('think', 2.0);
 speakFrench(calcReply);
 return;
 }
+if (isWikiQuery(plain)) {
+handleWikipedia(q);
+return;
+}
 triggerAnimation('nod', 2.0);
 const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply);
@@ -583,7 +687,7 @@ sayInput.value = '';
 processQuestion(txt, false);
 });
 // =========================================================
-// 4. ECOUTE CALME DU MOT-CLE "MIKU"
+// 6. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
@@ -654,7 +758,7 @@ statusEl.textContent = 'Micro coupe';
 }
 });
 // =========================================================
-// 5. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
+// 7. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
