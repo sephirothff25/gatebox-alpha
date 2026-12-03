@@ -40,29 +40,31 @@
     }
     button.active { background: #00d9ff; color: #000000; }
 
-    #ytBar {
+    #mediaBar {
       position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
       z-index: 48;
       display: none; align-items: center; gap: 8px;
       background: rgba(0, 22, 42, 0.94);
       border: 1px solid #00d9ff;
-      border-radius: 12px; padding: 6px 10px;
+      border-radius: 12px; padding: 6px 12px;
       max-width: 94%;
     }
-    #ytBar.show { display: flex; }
+    #mediaBar.show { display: flex; }
     #ytFrameWrap {
-      width: 112px; height: 63px;
+      width: 104px; height: 58px;
       border-radius: 6px; overflow: hidden;
       border: 1px solid #00d9ff;
       flex-shrink: 0;
       background: #000000;
+      display: none;
     }
+    #ytFrameWrap.show { display: block; }
     #ytFrameWrap iframe {
       width: 100%; height: 100%; border: 0;
     }
-    #ytLabel {
+    #mediaLabel {
       font-size: 12px; color: #b8ecff;
-      max-width: 130px; overflow: hidden;
+      max-width: 175px; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap;
     }
 
@@ -91,12 +93,14 @@
     <button id="btnSay" type="button">OK</button>
   </div>
 
-  <div id="ytBar">
+  <div id="mediaBar">
     <div id="ytFrameWrap"></div>
-    <div id="ytLabel">YouTube</div>
-    <button id="btnYtPause" type="button">Pause</button>
-    <button id="btnYtStop" type="button">Stop</button>
+    <div id="mediaLabel">Musique</div>
+    <button id="btnMediaPause" type="button">Pause</button>
+    <button id="btnMediaStop" type="button">Stop</button>
   </div>
+
+  <audio id="audioPlayer" preload="none"></audio>
 
   <div id="stage"></div>
   <div id="status">Initialisation de Miku...</div>
@@ -125,15 +129,17 @@
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
 
-    const ytBar = document.getElementById('ytBar');
+    const mediaBar = document.getElementById('mediaBar');
     const ytFrameWrap = document.getElementById('ytFrameWrap');
-    const ytLabel = document.getElementById('ytLabel');
-    const btnYtPause = document.getElementById('btnYtPause');
-    const btnYtStop = document.getElementById('btnYtStop');
+    const mediaLabel = document.getElementById('mediaLabel');
+    const btnMediaPause = document.getElementById('btnMediaPause');
+    const btnMediaStop = document.getElementById('btnMediaStop');
+    const audioPlayer = document.getElementById('audioPlayer');
 
     let isSpeaking = false;
     let isListening = false;
     let isMusicPlaying = false;
+    let activeMediaType = '';
     let autoStandby = true;
     let recognition = null;
     let restartTimer = null;
@@ -293,15 +299,14 @@
 
     function normalizePlain(str) {
       return str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[?!.,;:']/g, ' ');
-    }
-
-    function getJsonXHR(url) {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
+.toLowerCase()
+.normalize('NFD')
+.replace(/[\u0300-\u036f]/g, '')
+.replace(/[?!.,;:']/g, ' ');
+}
+function getJsonXHR(url) {
+return new Promise((resolve, reject) => {
+const xhr = new XMLHttpRequest();
 xhr.open('GET', url, true);
 xhr.timeout = 8000;
 xhr.onload = function() {
@@ -321,17 +326,8 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTEUR YOUTUBE FIABLE (LIEN DIRECT & RECHERCHE)
+// 3. LECTEUR AUDIO AUDIUS (100% LIBRE) + YOUTUBE LIEN DIRECT
 // =========================================================
-const mikuTracks = [
-{ keys: ['world is mine'], id: 'NY__VTIUsiU', title: 'World is Mine - Hatsune Miku' },
-{ keys: ['ievan polkka', 'poireau', 'leek'], id: 'widZEAJc0QM', title: 'Ievan Polkka - Hatsune Miku' },
-{ keys: ['senbonzakura'], id: 'shs0rAiwsGQ', title: 'Senbonzakura - Hatsune Miku' },
-{ keys: ['ghost rule'], id: 'KushW6zvazM', title: 'Ghost Rule - Hatsune Miku' },
-{ keys: ['rolling girl'], id: 'vnw8zURAxkU', title: 'Rolling Girl - Hatsune Miku' },
-{ keys: ['tell your world'], id: 'PqJNc9KVIZE', title: 'Tell Your World - Hatsune Miku' },
-{ keys: ['miku', 'chanson', 'musique'], id: 'NocXEghZkQQ', title: 'Miku - Anamanaguchi feat. Hatsune Miku' }
-];
 function isValidYtId(s) {
 if (!s || s.length !== 11) return false;
 const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
@@ -361,96 +357,132 @@ JSON.stringify({ event: 'command', func: funcName, args: [] }),
 '*'
 );
 }
-function mountYouTubeIframe(embedUrl, labelText) {
+function stopAllMedia() {
+try {
+audioPlayer.pause();
+audioPlayer.removeAttribute('src');
+audioPlayer.load();
+} catch (e) {}
+sendYtCommand('stopVideo');
 ytFrameWrap.innerHTML = '';
-const iframe = document.createElement('iframe');
-iframe.src = embedUrl;
-iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-iframe.allowFullscreen = true;
-ytFrameWrap.appendChild(iframe);
-ytBar.classList.add('show');
-ytLabel.textContent = labelText || 'Lecture YouTube';
-btnYtPause.textContent = 'Pause';
-isMusicPlaying = true;
+ytFrameWrap.classList.remove('show');
+activeMediaType = '';
+isMusicPlaying = false;
+mediaBar.classList.remove('show');
 }
+function pauseAllMedia() {
+if (activeMediaType === 'audio') {
+audioPlayer.pause();
+} else if (activeMediaType === 'youtube') {
+sendYtCommand('pauseVideo');
+}
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+}
+function resumeAllMedia() {
+if (activeMediaType === 'audio') {
+audioPlayer.play().catch(() => {});
+} else if (activeMediaType === 'youtube') {
+sendYtCommand('playVideo');
+}
+isMusicPlaying = true;
+btnMediaPause.textContent = 'Pause';
+}
+btnMediaPause.addEventListener('click', () => {
+if (isMusicPlaying) {
+pauseAllMedia();
+statusEl.textContent = 'Musique en pause';
+} else {
+resumeAllMedia();
+statusEl.textContent = 'Lecture en cours';
+}
+});
+btnMediaStop.addEventListener('click', () => {
+stopAllMedia();
+statusEl.textContent = 'Lecture arretee';
+});
+audioPlayer.addEventListener('ended', () => {
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+});
 function startYouTubeById(videoId, labelText) {
+stopAllMedia();
 const url = buildApiUrl(['www', 'youtube', 'com'], 'embed/' + videoId, {
 autoplay: 1,
 enablejsapi: 1,
 playsinline: 1,
 rel: 0
 });
-mountYouTubeIframe(url, labelText);
-}
-function startYouTubeBySearch(searchQuery) {
-const url = buildApiUrl(['www', 'youtube', 'com'], 'embed', {
-listType: 'search',
-list: searchQuery,
-autoplay: 1,
-enablejsapi: 1,
-playsinline: 1,
-rel: 0
-});
-mountYouTubeIframe(url, searchQuery);
-}
-function pauseYouTube() {
-sendYtCommand('pauseVideo');
-isMusicPlaying = false;
-btnYtPause.textContent = 'Lire';
-}
-function resumeYouTube() {
-sendYtCommand('playVideo');
+const iframe = document.createElement('iframe');
+iframe.src = url;
+iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+iframe.allowFullscreen = true;
+ytFrameWrap.appendChild(iframe);
+ytFrameWrap.classList.add('show');
+activeMediaType = 'youtube';
+mediaBar.classList.add('show');
+mediaLabel.textContent = labelText || 'Video YouTube';
+btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
-btnYtPause.textContent = 'Pause';
 }
-function stopYouTube() {
-sendYtCommand('stopVideo');
-ytFrameWrap.innerHTML = '';
-isMusicPlaying = false;
-ytBar.classList.remove('show');
-}
-btnYtPause.addEventListener('click', () => {
-if (isMusicPlaying) {
-pauseYouTube();
-statusEl.textContent = 'Musique en pause';
-} else {
-resumeYouTube();
-statusEl.textContent = 'Lecture en cours';
-}
+async function searchAndPlayAudius(query) {
+const hosts = [
+['discoveryprovider', 'audius', 'co'],
+['discoveryprovider2', 'audius', 'co'],
+['discoveryprovider3', 'audius', 'co']
+];
+for (let i = 0; i < hosts.length; i++) {
+try {
+const searchUrl = buildApiUrl(hosts[i], 'v1/tracks/search', {
+query: query,
+app_name: 'GateboxMiku'
 });
-btnYtStop.addEventListener('click', () => {
-stopYouTube();
-statusEl.textContent = 'Lecture YouTube arretee';
+const res = await getJsonXHR(searchUrl);
+const tracks = (res && Array.isArray(res.data)) ? res.data : [];
+for (let j = 0; j < tracks.length; j++) {
+const tr = tracks[j];
+if (tr && tr.id && tr.is_streamable !== false) {
+const streamUrl = buildApiUrl(hosts[i], 'v1/tracks/' + tr.id + '/stream', {
+app_name: 'GateboxMiku'
 });
-function handleYouTubeCommand(rawQuery) {
+const artist = (tr.user && tr.user.name) ? tr.user.name : '';
+const label = artist ? (tr.title + ' - ' + artist) : tr.title;
+stopAllMedia();
+audioPlayer.src = streamUrl;
+await audioPlayer.play();
+activeMediaType = 'audio';
+mediaBar.classList.add('show');
+mediaLabel.textContent = label;
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
+return label;
+}
+}
+} catch (e) {}
+}
+return null;
+}
+async function handleMusicCommand(rawQuery) {
 const directId = extractYouTubeId(rawQuery);
 if (directId) {
 triggerAnimation('happyJump', 2.2);
 startYouTubeById(directId, 'Video YouTube');
-speakFrench("Je lance la lecture de votre video YouTube !");
+speakFrench("Je lance la lecture de votre lien YouTube !");
 return;
 }
-const plain = normalizePlain(rawQuery);
 const songQuery = rawQuery
-.replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique)\b/gi, ' ')
+.replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique|du)\b/gi, ' ')
 .replace(/\s+/g, ' ')
-.trim();
-const plainSong = normalizePlain(songQuery || rawQuery);
-for (let i = 0; i < mikuTracks.length; i++) {
-const tr = mikuTracks[i];
-for (let k = 0; k < tr.keys.length; k++) {
-if (plainSong.includes(tr.keys[k]) || plain.includes(tr.keys[k])) {
+.trim() || 'Hatsune Miku';
+triggerAnimation('think', 2.0);
+statusEl.textContent = 'Recherche musique : ' + songQuery + '...';
+const playedLabel = await searchAndPlayAudius(songQuery);
+if (playedLabel) {
 triggerAnimation('happyJump', 2.4);
-startYouTubeById(tr.id, tr.title);
-speakFrench("C'est parti pour " + tr.title + " !");
-return;
+speakFrench("Je lance " + playedLabel + ".");
+} else {
+speakFrench("Je n'ai pas trouve ce morceau en streaming libre. Vous pouvez coller directement un lien YouTube autorise dans la barre !");
 }
-}
-}
-const searchTerm = songQuery || 'Hatsune Miku';
-triggerAnimation('happyJump', 2.4);
-startYouTubeBySearch(searchTerm);
-speakFrench("Je lance " + searchTerm + " sur YouTube.");
 }
 // =========================================================
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
@@ -691,7 +723,7 @@ speakFrench('Erreur Wikipedia : ' + msg);
 // 6. MOT-CLE "MIKU" & DIALOGUE LOCAL
 // =========================================================
 const chatReplies = [
-"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia ou une musique YouTube.",
+"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia ou une musique.",
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
 "Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ou ecouter ?"
 ];
@@ -780,23 +812,23 @@ awakeUntil = 0;
 const low = q.toLowerCase();
 const plain = normalizePlain(q);
 if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
-stopYouTube();
+stopAllMedia();
 triggerAnimation('nod', 1.6);
 speakFrench("J'ai arrete la musique.");
 return;
 }
 if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) {
-pauseYouTube();
+pauseAllMedia();
 statusEl.textContent = 'Musique en pause';
 return;
 }
 if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) {
-resumeYouTube();
+resumeAllMedia();
 statusEl.textContent = 'Reprise de la lecture';
 return;
 }
 if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique')) {
-handleYouTubeCommand(q);
+handleMusicCommand(q);
 return;
 }
 if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
@@ -1262,6 +1294,7 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
 
 
 
