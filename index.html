@@ -1337,8 +1337,8 @@ const VrmNs = window.THREE_VRM || THREE;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 0.86, 3.62);
-camera.lookAt(0, 0.78, 0);
+camera.position.set(0, 0.72, 3.30);
+camera.lookAt(0, 0.68, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(1);
@@ -1349,15 +1349,15 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 const ringInner = new THREE.Mesh(
-new THREE.RingGeometry(0.38, 0.42, 64),
-new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
+  new THREE.RingGeometry(0.34, 0.37, 64),
+  new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
 );
 ringInner.rotation.x = -Math.PI / 2;
 ringInner.position.y = 0.005;
 scene.add(ringInner);
 const ringOuter = new THREE.Mesh(
-new THREE.RingGeometry(0.48, 0.50, 64),
-new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+  new THREE.RingGeometry(0.43, 0.45, 64),
+  new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
 );
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
