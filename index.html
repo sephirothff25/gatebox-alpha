@@ -121,7 +121,10 @@
         }
         return;
       }
-      if (e.message) statusEl.textContent = 'Erreur : ' + e.message;
+      if (e.message) {
+        const loc = e.lineno ? (' (ligne ' + e.lineno + ')') : '';
+        statusEl.textContent = 'Erreur : ' + e.message + loc;
+      }
     }, true);
   </script>
 
@@ -279,27 +282,39 @@
       }
     }
 
+    function splitSentencesSimple(text) {
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charAt(i);
+        cur += ch;
+        if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out.length ? out : [text];
+    }
+
     function speakFrench(text, keepAwakeAfter = false) {
       statusEl.textContent = text;
       isSpeaking = true;
       setMediaVolumePercent(10);
       stopSpeechRecognition();
 
-      const fallbackMs = Math.max(3000, text.length * 90);
-      const stopTimer = setTimeout(() => {
-        finishSpeaking(keepAwakeAfter);
-      }, fallbackMs);
-
-      if (!('speechSynthesis' in window)) {
-        statusEl.textContent = 'Synthese vocale non supportee';
-        return;
-      }
-
-      try {
-        window.speechSynthesis.cancel();
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-
-        const segments = text.match(/[^.!?,;:]+[.!?,;:]*/g) || [text];
+const fallbackMs = Math.max(3000, text.length * 90);
+const stopTimer = setTimeout(() => {
+finishSpeaking(keepAwakeAfter);
+}, fallbackMs);
+if (!('speechSynthesis' in window)) {
+statusEl.textContent = 'Synthese vocale non supportee';
+return;
+}
+try {
+window.speechSynthesis.cancel();
+if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+const segments = splitSentencesSimple(text);
 const idx = parseInt(voiceSelect.value, 10);
 const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
 let currentIdx = 0;
@@ -309,8 +324,7 @@ clearTimeout(stopTimer);
 finishSpeaking(keepAwakeAfter);
 return;
 }
-const raw = segments[currentIdx++];
-const clean = raw.trim();
+const clean = segments[currentIdx++];
 if (!clean) { speakNextSegment(); return; }
 const u = new SpeechSynthesisUtterance(clean);
 u.lang = 'fr-FR';
@@ -343,7 +357,7 @@ finishSpeaking(keepAwakeAfter);
 }
 }
 // =========================================================
-// 2. OUTILS RESEAU & URLS ASSEMBLEES
+// 2. OUTILS RESEAU & TEXTE (SANS REGEX COMPLEXES)
 // =========================================================
 function buildApiUrl(hostParts, path, paramsObj) {
 const host = hostParts.join('.');
@@ -357,11 +371,30 @@ usp.set(k, String(paramsObj[k]));
 return base + String.fromCharCode(63) + usp.toString();
 }
 function normalizePlain(str) {
-return str
-.toLowerCase()
-.normalize('NFD')
-.replace(/[\u0300-\u036f]/g, '')
-.replace(/[?!.,;:']/g, ' ');
+let s = str.toLowerCase();
+if (s.normalize) {
+s = s.normalize('NFD');
+}
+let out = '';
+const punct = '?!.,;:'"()[]{}';
+for (let i = 0; i < s.length; i++) {
+const code = s.charCodeAt(i);
+if (code >= 0x0300 && code <= 0x036f) continue;
+const ch = s.charAt(i);
+out += (punct.indexOf(ch) !== -1) ? ' ' : ch;
+}
+return out.trim();
+}
+function removeStopWords(rawText, stopList) {
+const words = normalizePlain(rawText).split(' ');
+const kept = [];
+for (let i = 0; i < words.length; i++) {
+const w = words[i].trim();
+if (w && stopList.indexOf(w) === -1) {
+kept.push(w);
+}
+}
+return kept.join(' ').trim();
 }
 function getJsonXHR(url) {
 return new Promise((resolve, reject) => {
@@ -730,10 +763,9 @@ speakFrench("Je lance votre video YouTube dans la page.");
 return;
 }
 if (plain.includes('radio')) {
-const stationName = trimmed
-.replace(/\b(miku|mets|lance|ecoute|écouter|joue|la|radio|fm|webradio)\b/gi, ' ')
-.replace(/\s+/g, ' ')
-.trim() || 'FIP';
+const stationName = removeStopWords(trimmed, [
+'miku', 'mets', 'lance', 'ecoute', 'ecouter', 'joue', 'la', 'radio', 'fm', 'webradio'
+]) || 'FIP';
 triggerAnimation('think', 2.0);
 statusEl.textContent = 'Recherche radio : ' + stationName + '...';
 const playedRadio = await searchAndPlayRadio(stationName);
@@ -743,11 +775,11 @@ speakFrench("Je mets la radio " + playedRadio + ".");
 return;
 }
 }
-const forceYoutube = plain.includes('sur youtube') || plain.includes('youtube');
-const songQuery = trimmed
-.replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|ouvre|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique|du)\b/gi, ' ')
-.replace(/\s+/g, ' ')
-.trim() || 'Hatsune Miku';
+const forceYoutube = plain.includes('youtube');
+const songQuery = removeStopWords(trimmed, [
+'miku', 'joue', 'mets', 'lance', 'ecoute', 'ecouter', 'lire', 'lis', 'ouvre',
+'sur', 'youtube', 'la', 'musique', 'une', 'chanson', 'de', 'du'
+]) || 'Hatsune Miku';
 triggerAnimation('think', 2.0);
 statusEl.textContent = 'Recherche : ' + songQuery + '...';
 if (!forceYoutube) {
@@ -777,7 +809,6 @@ speakFrench("Desolee, je n'ai trouve aucune video lisible pour " + songQuery + "
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
 // =========================================================
 function extractCityName(rawQuery) {
-const plain = normalizePlain(rawQuery);
 const stopWords = [
 'miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles',
 'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
@@ -785,13 +816,7 @@ const stopWords = [
 'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
 'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
 ];
-const words = plain.split(' ');
-const kept = [];
-for (let i = 0; i < words.length; i++) {
-const w = words[i].replace(/^-+|-+$/g, '');
-if (w && stopWords.indexOf(w) === -1) kept.push(w);
-}
-return kept.join(' ').trim() || 'paris';
+return removeStopWords(rawQuery, stopWords) || 'paris';
 }
 function weatherCodeToText(code) {
 if (code === 0) return 'un ciel degage';
@@ -928,24 +953,29 @@ speakFrench('Erreur meteo : ' + msg);
 // 5. BASE DE CONNAISSANCES WIKIPEDIA (FR)
 // =========================================================
 function extractWikiTopic(rawQuery) {
-let cleaned = rawQuery
-.replace(/[?!.,;:]/g, ' ')
-.replace(/\b(miku|qu'est-ce que|qu'est ce que|qu'est-ce qu'|qu'est ce qu'|c'est quoi|qui est|qui etait|qui était|definition de|définition de|definition|définition|explique-moi|explique moi|explique|parle-moi de|parle moi de|parle de|wikipedia|wikipédia|recherche|cherche|infos sur|information sur|informations sur|le|la|les|l'|un|une|des|du|de|d')\b/gi, ' ')
-.replace(/\s+/g, ' ')
-.trim();
-return cleaned;
+const stopWords = [
+'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
+'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
+'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
+'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
+];
+return removeStopWords(rawQuery, stopWords);
 }
 function cleanWikiExtract(rawExtract) {
 if (!rawExtract) return '';
-let txt = rawExtract
-.replace(/\([^)]*\)/g, '')
-.replace(/\s+/g, ' ')
-.replace(/\s+([.,;:])/g, '$1')
-.trim();
-const sentences = txt.match(/[^.!?]+[.!?]+/g) || [txt];
+let noParens = '';
+let depth = 0;
+for (let i = 0; i < rawExtract.length; i++) {
+const ch = rawExtract.charAt(i);
+if (ch === '(') { depth++; continue; }
+if (ch === ')') { if (depth > 0) depth--; continue; }
+if (depth === 0) noParens += ch;
+}
+const txt = noParens.split('  ').join(' ').trim();
+const sentences = splitSentencesSimple(txt);
 let summary = sentences.slice(0, 2).join(' ').trim();
 if (summary.length > 340) {
-summary = summary.slice(0, 337).replace(/\s+\S*$/, '') + '...';
+summary = summary.slice(0, 337) + '...';
 }
 return summary;
 }
@@ -1009,7 +1039,7 @@ speakFrench('Erreur Wikipedia : ' + msg);
 }
 }
 // =========================================================
-// 6. MOT-CLE "MIKU" & DIALOGUE LOCAL
+// 6. MOT-CLE "MIKU" & DIALOGUE LOCAL (SANS EVAL)
 // =========================================================
 const chatReplies = [
 "Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia, la radio ou une musique.",
@@ -1054,21 +1084,34 @@ let cleaned = low
 .split('moins').join('-')
 .split(',').join('.');
 let expr = '';
-const allowed = '0123456789+/().-';
+const allowed = '0123456789+*/.-';
 for (let i = 0; i < cleaned.length; i++) {
 const ch = cleaned.charAt(i);
 if (allowed.indexOf(ch) !== -1) expr += ch;
 }
 if (!expr) return null;
-if (expr.indexOf('+') === -1 && expr.indexOf('-') === -1 && expr.indexOf('') === -1 && expr.indexOf('/') === -1) {
-return null;
+let opIdx = -1;
+let opChar = '';
+for (let i = 1; i < expr.length; i++) {
+const c = expr.charAt(i);
+if (c === '+' || c === '-' || c === '*' || c === '/') {
+opIdx = i;
+opChar = c;
+break;
 }
-try {
-const res = Function('"use strict";return (' + expr + ')')();
+}
+if (opIdx === -1) return null;
+const a = parseFloat(expr.slice(0, opIdx));
+const b = parseFloat(expr.slice(opIdx + 1));
+if (!isFinite(a) || !isFinite(b)) return null;
+let res = NaN;
+if (opChar === '+') res = a + b;
+else if (opChar === '-') res = a - b;
+else if (opChar === '*') res = a * b;
+else if (opChar === '/' && b !== 0) res = a / b;
 if (typeof res === 'number' && isFinite(res)) {
 return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virgule ') + '.';
 }
-} catch (e) {}
 return null;
 }
 function isWikiQuery(plain) {
@@ -1382,21 +1425,26 @@ const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
 const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
 const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
 if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
-if (lThumb
-1. { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
-if (lThumb2) { lThumb2.rotation.y = 0.22; }if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
+if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
+if (lThumb2) { lThumb2.rotation.y = 0.22; }
+if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
 if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; }
 if (rThumb2) { rThumb2.rotation.y = -0.22; }
-}let currentVrm = null;
+}
+let currentVrm = null;
 let bones = {};
 let humRef = null;
-statusEl.textContent = 'Chargement de Miku...';const loader = new GLTFLoaderCtor();
-loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));function applyRestPose() {
+statusEl.textContent = 'Chargement de Miku...';
+const loader = new GLTFLoaderCtor();
+loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
+function applyRestPose() {
 if (!humRef) return;
 if (bones.hips) bones.hips.rotation.z = 0.025;
 if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
-if (bones.chest) { bones.chest.rotation.x = 0; }if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;if (bones.lUpperArm) {
+if (bones.chest) { bones.chest.rotation.x = 0; }
+if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
+if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
+if (bones.lUpperArm) {
 bones.lUpperArm.rotation.z = -1.14;
 bones.lUpperArm.rotation.x = 0.14;
 bones.lUpperArm.rotation.y = -0.15;
@@ -1405,7 +1453,8 @@ if (bones.rUpperArm) {
 bones.rUpperArm.rotation.z = 1.14;
 bones.rUpperArm.rotation.x = 0.14;
 bones.rUpperArm.rotation.y = 0.15;
-}if (bones.lLowerArm) {
+}
+if (bones.lLowerArm) {
 bones.lLowerArm.rotation.y = -0.38;
 bones.lLowerArm.rotation.x = -0.15;
 bones.lLowerArm.rotation.z = 0;
@@ -1414,7 +1463,8 @@ if (bones.rLowerArm) {
 bones.rLowerArm.rotation.y = 0.38;
 bones.rLowerArm.rotation.x = -0.15;
 bones.rLowerArm.rotation.z = 0;
-}if (bones.lHand) {
+}
+if (bones.lHand) {
 bones.lHand.rotation.x = -0.12;
 bones.lHand.rotation.y = 0.25;
 bones.lHand.rotation.z = 0.12;
@@ -1423,12 +1473,15 @@ if (bones.rHand) {
 bones.rHand.rotation.x = -0.12;
 bones.rHand.rotation.y = -0.25;
 bones.rHand.rotation.z = -0.12;
-}relaxAllFingers(humRef);
-}function onAvatarLoaded(gltf) {
+}
+relaxAllFingers(humRef);
+}
+function onAvatarLoaded(gltf) {
 const vrm = gltf.userData.vrm;
 if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
 VrmNs.VRMUtils.rotateVRM0(vrm);
-}const hum = vrm ? vrm.humanoid : null;
+}
+const hum = vrm ? vrm.humanoid : null;
 humRef = hum;
 if (hum) {
 bones = {
@@ -1447,16 +1500,19 @@ lHand: hum.getNormalizedBoneNode('leftHand'),
 rHand: hum.getNormalizedBoneNode('rightHand')
 };
 applyRestPose();
-}if (vrm && vrm.lookAt) {
+}
+if (vrm && vrm.lookAt) {
 vrm.lookAt.target = camera;
-}if (vrm && vrm.scene) {
+}
+if (vrm && vrm.scene) {
 vrm.scene.scale.setScalar(0.90);
 scene.add(vrm.scene);
 }
 currentVrm = vrm;
 triggerAnimation('wave', 2.5);
 startStandbyMic();
-}loader.load(
+}
+loader.load(
 'avatar.vrm',
 onAvatarLoaded,
 (progress) => {
@@ -1470,18 +1526,22 @@ loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
 statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
 });
 }
-);function setVrm(vrm, name1, name0, value) {
+);
+function setVrm(vrm, name1, name0, value) {
 if (vrm.expressionManager) {
 vrm.expressionManager.setValue(name1, value);
 } else if (vrm.blendShapeProxy) {
 vrm.blendShapeProxy.setValue(name0, value);
 }
-}const clock = new THREE.Clock();
-let nextBlinkTime = 2.0;function animate() {
+}
+const clock = new THREE.Clock();
+let nextBlinkTime = 2.0;
+function animate() {
 requestAnimationFrame(animate);
 const dt = clock.getDelta();
 const t = clock.elapsedTime;
-const nowSec = performance.now() / 1000;let animProgress = 0;
+const nowSec = performance.now() / 1000;
+let animProgress = 0;
 if (currentAnim) {
 const elapsed = nowSec - animStartTime;
 if (elapsed >= animDuration) {
@@ -1490,47 +1550,58 @@ applyRestPose();
 } else {
 animProgress = elapsed / animDuration;
 }
-}const isAwake = Date.now() < awakeUntil;
+}
+const isAwake = Date.now() < awakeUntil;
 ringInner.material.color.setHex(
 isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
 );
 const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
-ringInner.scale.set(pulse, pulse, 1);if (currentVrm) {
+ringInner.scale.set(pulse, pulse, 1);
+if (currentVrm) {
 let baseY = Math.sin(t * 2.0) * 0.005;
 let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
 let headY = Math.sin(t * 0.8) * 0.07;
 let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
-let extraJoy = 0;if (isMusicPlaying && !currentAnim) {
+let extraJoy = 0;
+if (isMusicPlaying && !currentAnim) {
 baseY += Math.abs(Math.sin(t * 4.2)) * 0.014;
 headZ = Math.sin(t * 4.2) * 0.09;
 headX += Math.sin(t * 8.4) * 0.03;
 extraJoy = 0.45;
-}if (currentAnim === 'happyJump') {
+}
+if (currentAnim === 'happyJump') {
 const env = Math.sin(animProgress * Math.PI);
 baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
 extraJoy = 0.65 * env;
 headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env;
-}if (currentAnim === 'nod') {
+}
+if (currentAnim === 'nod') {
 const env = Math.sin(animProgress * Math.PI);
 headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env;
 extraJoy = 0.35 * env;
-}if (currentAnim === 'think') {
+}
+if (currentAnim === 'think') {
 const env = Math.sin(animProgress * Math.PI);
 headZ = 0.16 * env;
 headX = -0.06 * env;
-}currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
-currentVrm.scene.position.y = baseY;if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
-if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
+}
+currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
+currentVrm.scene.position.y = baseY;
+if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
+if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
+if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
 if (bones.head) {
 bones.head.rotation.y = headY;
 bones.head.rotation.x = headX;
 bones.head.rotation.z = headZ;
-}if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
+}
+if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
 if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
 if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
+if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
 const env = Math.sin(animProgress * Math.PI);
 bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
 bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
@@ -1544,7 +1615,8 @@ curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 }
-}let blinkVal = 0;
+}
+let blinkVal = 0;
 if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
 if (blinkPhase < 1.0) {
@@ -1553,7 +1625,8 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-setVrm(currentVrm, 'blink', 'Blink', blinkVal);if (isSpeaking) {
+setVrm(currentVrm, 'blink', 'Blink', blinkVal);
+if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
 const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
@@ -1566,10 +1639,13 @@ setVrm(currentVrm, 'aa', 'A', 0);
 setVrm(currentVrm, 'oh', 'O', 0);
 setVrm(currentVrm, 'ee', 'E', 0);
 setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
-}currentVrm.update(dt);
-}renderer.render(scene, camera);
 }
-animate();window.addEventListener('resize', () => {
+currentVrm.update(dt);
+}
+renderer.render(scene, camera);
+}
+animate();
+window.addEventListener('resize', () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
