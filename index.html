@@ -274,7 +274,9 @@
       } else {
         duckMediaVolume(10000);
       }
-      if (autoStandby) startStandbyMic();
+      if (autoStandby && activeMediaType !== 'youtube') {
+        startStandbyMic();
+      }
     }
 
     function speakFrench(text, keepAwakeAfter = false) {
@@ -298,7 +300,7 @@
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
 
         const segments = text.match(/[^.!?,;:]+[.!?,;:]*/g) || [text];
-        const idx = parseInt(voiceSelect.value, 10);
+const idx = parseInt(voiceSelect.value, 10);
 const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
 let currentIdx = 0;
 function speakNextSegment() {
@@ -416,6 +418,7 @@ fn();
 },
 onStateChange: function(ev) {
 if (ev.data === YT.PlayerState.PLAYING) {
+stopSpeechRecognition();
 isMusicPlaying = true;
 btnMediaPause.textContent = 'Pause';
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
@@ -428,6 +431,7 @@ mediaLabel.textContent = vData.title;
 } else if (ev.data === YT.PlayerState.PAUSED) {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
+if (autoStandby && !isSpeaking) startStandbyMic();
 } else if (ev.data === YT.PlayerState.ENDED) {
 playNextYtInQueue();
 }
@@ -439,6 +443,7 @@ playNextYtInQueue();
 } else {
 statusEl.textContent = 'Aucune video sans restriction disponible pour ce titre.';
 isMusicPlaying = false;
+if (autoStandby && !isSpeaking) startStandbyMic();
 }
 }
 }
@@ -449,11 +454,13 @@ if (ytPlaylistIdx + 1 < ytPlaylistIds.length) {
 ytPlaylistIdx++;
 const nextId = ytPlaylistIds[ytPlaylistIdx];
 if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+stopSpeechRecognition();
 ytPlayer.loadVideoById(nextId);
 }
 } else {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
+if (autoStandby && !isSpeaking) startStandbyMic();
 }
 }
 function isValidYtId(s) {
@@ -566,6 +573,7 @@ btnMediaNext.style.display = 'none';
 activeMediaType = '';
 isMusicPlaying = false;
 mediaBar.classList.remove('show');
+if (autoStandby && !isSpeaking) startStandbyMic();
 }
 function pauseAllMedia() {
 if (activeMediaType === 'audio') {
@@ -575,11 +583,13 @@ try { ytPlayer.pauseVideo(); } catch (e) {}
 }
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
+if (autoStandby && !isSpeaking) startStandbyMic();
 }
 function resumeAllMedia() {
 if (activeMediaType === 'audio') {
 audioPlayer.play().catch(() => {});
 } else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+stopSpeechRecognition();
 try { ytPlayer.playVideo(); } catch (e) {}
 }
 isMusicPlaying = true;
@@ -609,6 +619,7 @@ btnMediaPause.textContent = 'Lire';
 });
 function playYouTubeQueue(videoIds, labelText) {
 stopAllMedia();
+stopSpeechRecognition();
 ytPlaylistIds = videoIds.slice();
 ytPlaylistIdx = 0;
 activeMediaType = 'youtube';
@@ -619,6 +630,7 @@ mediaLabel.textContent = labelText || 'YouTube';
 btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
 const runLoad = () => {
+stopSpeechRecognition();
 ytPlayer.loadVideoById(ytPlaylistIds[0]);
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
 };
@@ -1200,6 +1212,7 @@ processQuestion(txt, false);
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
+if (activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil) return;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) {
 statusEl.textContent = 'Micro non supporte sur ce navigateur';
@@ -1236,12 +1249,12 @@ const code = ev ? ev.error : '';
 if (code === 'not-allowed') {
 autoStandby = false;
 btnAuto.classList.remove('active');
-statusEl.textContent = "Touchez l'ecran une fois puis activez Veille Miku";
+statusEl.textContent = "Autorisez le micro puis activez Veille Miku";
 }
 };
 recognition.onend = () => {
 isListening = false;
-if (autoStandby && !isSpeaking) {
+if (autoStandby && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil)) {
 restartTimer = setTimeout(startStandbyMic, 1500);
 }
 };
@@ -1274,15 +1287,15 @@ statusEl.textContent = 'Micro coupe';
 }
 });
 // =========================================================
-// 8. SCENE 3D VRM & ANIMATIONS EXPRESSIVES
+// 8. SCENE 3D VRM (-10% DE TAILLE) & ANIMATIONS EXPRESSIVES
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 0.92, 3.62);
-camera.lookAt(0, 0.85, 0);
+camera.position.set(0, 0.86, 3.62);
+camera.lookAt(0, 0.78, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(1);
@@ -1293,14 +1306,14 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 const ringInner = new THREE.Mesh(
-new THREE.RingGeometry(0.42, 0.47, 64),
+new THREE.RingGeometry(0.38, 0.42, 64),
 new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
 );
 ringInner.rotation.x = -Math.PI / 2;
 ringInner.position.y = 0.005;
 scene.add(ringInner);
 const ringOuter = new THREE.Mesh(
-new THREE.RingGeometry(0.53, 0.55, 64),
+new THREE.RingGeometry(0.48, 0.50, 64),
 new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
 );
 ringOuter.rotation.x = -Math.PI / 2;
@@ -1312,7 +1325,7 @@ if (e.touches.length === 1) {
 lastX = e.touches[0].clientX;
 touchMoved = false;
 }
-if (autoStandby && !isListening && !isSpeaking) {
+if (autoStandby && !isListening && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying)) {
 startStandbyMic();
 }
 });
@@ -1369,27 +1382,21 @@ const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
 const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
 const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
 if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
-if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
-if (lThumb2) { lThumb2.rotation.y = 0.22; }
-if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
+if (lThumb
+1. { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
+if (lThumb2) { lThumb2.rotation.y = 0.22; }if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
 if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; }
-if (rThumb2) { rThumb2.rotation.y = -0.22
-; }
-}
-let currentVrm = null;
+if (rThumb2) { rThumb2.rotation.y = -0.22; }
+}let currentVrm = null;
 let bones = {};
 let humRef = null;
-statusEl.textContent = 'Chargement de Miku...';
-const loader = new GLTFLoaderCtor();
-loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
-function applyRestPose() {
+statusEl.textContent = 'Chargement de Miku...';const loader = new GLTFLoaderCtor();
+loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));function applyRestPose() {
 if (!humRef) return;
 if (bones.hips) bones.hips.rotation.z = 0.025;
 if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
-if (bones.chest) { bones.chest.rotation.x = 0; }
-if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
-if (bones.lUpperArm) {
+if (bones.chest) { bones.chest.rotation.x = 0; }if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
+if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;if (bones.lUpperArm) {
 bones.lUpperArm.rotation.z = -1.14;
 bones.lUpperArm.rotation.x = 0.14;
 bones.lUpperArm.rotation.y = -0.15;
@@ -1398,8 +1405,7 @@ if (bones.rUpperArm) {
 bones.rUpperArm.rotation.z = 1.14;
 bones.rUpperArm.rotation.x = 0.14;
 bones.rUpperArm.rotation.y = 0.15;
-}
-if (bones.lLowerArm) {
+}if (bones.lLowerArm) {
 bones.lLowerArm.rotation.y = -0.38;
 bones.lLowerArm.rotation.x = -0.15;
 bones.lLowerArm.rotation.z = 0;
@@ -1408,8 +1414,7 @@ if (bones.rLowerArm) {
 bones.rLowerArm.rotation.y = 0.38;
 bones.rLowerArm.rotation.x = -0.15;
 bones.rLowerArm.rotation.z = 0;
-}
-if (bones.lHand) {
+}if (bones.lHand) {
 bones.lHand.rotation.x = -0.12;
 bones.lHand.rotation.y = 0.25;
 bones.lHand.rotation.z = 0.12;
@@ -1418,15 +1423,12 @@ if (bones.rHand) {
 bones.rHand.rotation.x = -0.12;
 bones.rHand.rotation.y = -0.25;
 bones.rHand.rotation.z = -0.12;
-}
-relaxAllFingers(humRef);
-}
-function onAvatarLoaded(gltf) {
+}relaxAllFingers(humRef);
+}function onAvatarLoaded(gltf) {
 const vrm = gltf.userData.vrm;
 if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
 VrmNs.VRMUtils.rotateVRM0(vrm);
-}
-const hum = vrm ? vrm.humanoid : null;
+}const hum = vrm ? vrm.humanoid : null;
 humRef = hum;
 if (hum) {
 bones = {
@@ -1445,23 +1447,21 @@ lHand: hum.getNormalizedBoneNode('leftHand'),
 rHand: hum.getNormalizedBoneNode('rightHand')
 };
 applyRestPose();
-}
-if (vrm && vrm.lookAt) {
+}if (vrm && vrm.lookAt) {
 vrm.lookAt.target = camera;
-}
-if (vrm && vrm.scene) {
+}if (vrm && vrm.scene) {
+vrm.scene.scale.setScalar(0.90);
 scene.add(vrm.scene);
 }
 currentVrm = vrm;
 triggerAnimation('wave', 2.5);
 startStandbyMic();
-}
-loader.load(
+}loader.load(
 'avatar.vrm',
 onAvatarLoaded,
 (progress) => {
 if (progress.total > 0) {
-const pct = Math.round((progress.loaded / progress.total) * 100);
+const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
 statusEl.textContent = 'Chargement Miku : ' + pct + ' %';
 }
 },
@@ -1470,22 +1470,18 @@ loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
 statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
 });
 }
-);
-function setVrm(vrm, name1, name0, value) {
+);function setVrm(vrm, name1, name0, value) {
 if (vrm.expressionManager) {
 vrm.expressionManager.setValue(name1, value);
 } else if (vrm.blendShapeProxy) {
 vrm.blendShapeProxy.setValue(name0, value);
 }
-}
-const clock = new THREE.Clock();
-let nextBlinkTime = 2.0;
-function animate() {
+}const clock = new THREE.Clock();
+let nextBlinkTime = 2.0;function animate() {
 requestAnimationFrame(animate);
 const dt = clock.getDelta();
 const t = clock.elapsedTime;
-const nowSec = performance.now() / 1000;
-let animProgress = 0;
+const nowSec = performance.now() / 1000;let animProgress = 0;
 if (currentAnim) {
 const elapsed = nowSec - animStartTime;
 if (elapsed >= animDuration) {
@@ -1494,58 +1490,47 @@ applyRestPose();
 } else {
 animProgress = elapsed / animDuration;
 }
-}
-const isAwake = Date.now() < awakeUntil;
+}const isAwake = Date.now() < awakeUntil;
 ringInner.material.color.setHex(
 isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
 );
 const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
-ringInner.scale.set(pulse, pulse, 1);
-if (currentVrm) {
+ringInner.scale.set(pulse, pulse, 1);if (currentVrm) {
 let baseY = Math.sin(t * 2.0) * 0.005;
 let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
 let headY = Math.sin(t * 0.8) * 0.07;
 let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
-let extraJoy = 0;
-if (isMusicPlaying && !currentAnim) {
+let extraJoy = 0;if (isMusicPlaying && !currentAnim) {
 baseY += Math.abs(Math.sin(t * 4.2)) * 0.014;
 headZ = Math.sin(t * 4.2) * 0.09;
 headX += Math.sin(t * 8.4) * 0.03;
 extraJoy = 0.45;
-}
-if (currentAnim === 'happyJump') {
+}if (currentAnim === 'happyJump') {
 const env = Math.sin(animProgress * Math.PI);
 baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
 extraJoy = 0.65 * env;
 headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env;
-}
-if (currentAnim === 'nod') {
+}if (currentAnim === 'nod') {
 const env = Math.sin(animProgress * Math.PI);
 headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env;
 extraJoy = 0.35 * env;
-}
-if (currentAnim === 'think') {
+}if (currentAnim === 'think') {
 const env = Math.sin(animProgress * Math.PI);
 headZ = 0.16 * env;
 headX = -0.06 * env;
-}
-currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
-currentVrm.scene.position.y = baseY;
-if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
-if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
-if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
+}currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
+currentVrm.scene.position.y = baseY;if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
+if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
 if (bones.head) {
 bones.head.rotation.y = headY;
 bones.head.rotation.x = headX;
 bones.head.rotation.z = headZ;
-}
-if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
+}if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
 if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
 if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
 const env = Math.sin(animProgress * Math.PI);
 bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
 bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
@@ -1559,8 +1544,7 @@ curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
 curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 }
-}
-let blinkVal = 0;
+}let blinkVal = 0;
 if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
 if (blinkPhase < 1.0) {
@@ -1569,8 +1553,7 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-setVrm(currentVrm, 'blink', 'Blink', blinkVal);
-if (isSpeaking) {
+setVrm(currentVrm, 'blink', 'Blink', blinkVal);if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
 const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
@@ -1583,17 +1566,15 @@ setVrm(currentVrm, 'aa', 'A', 0);
 setVrm(currentVrm, 'oh', 'O', 0);
 setVrm(currentVrm, 'ee', 'E', 0);
 setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
+}currentVrm.update(dt);
+}renderer.render(scene, camera);
 }
-currentVrm.update(dt);
-}
-renderer.render(scene, camera);
-}
-animate();
-window.addEventListener('resize', () => {
+animate();window.addEventListener('resize', () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
 
 
 
