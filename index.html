@@ -41,28 +41,31 @@
     button.active { background: #00d9ff; color: #000000; }
 
     #mediaBar {
-      position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 58px; left: 8px;
       z-index: 48;
-      display: none; flex-direction: column; align-items: center; gap: 6px;
-      background: rgba(0, 22, 42, 0.94);
+      display: none; flex-direction: column; align-items: center; gap: 4px;
+      background: rgba(0, 22, 42, 0.92);
       border: 1px solid #00d9ff;
-      border-radius: 12px; padding: 8px 12px;
-      width: min(360px, 94%);
+      border-radius: 10px; padding: 6px;
+      width: 214px;
     }
     #mediaBar.show { display: flex; }
     #ytBox {
-      width: 100%; aspect-ratio: 16 / 9;
-      border-radius: 8px; overflow: hidden;
+      width: 200px; height: 200px;
+      border-radius: 6px; overflow: hidden;
       border: 1px solid #00d9ff;
       background: #000000;
       display: none;
     }
     #ytBox.show { display: block; }
     #mediaControls {
-      display: flex; align-items: center; gap: 6px; width: 100%;
+      display: flex; align-items: center; gap: 4px; width: 100%;
+    }
+    #mediaControls button {
+      padding: 4px 6px; font-size: 11px;
     }
     #mediaLabel {
-      font-size: 12px; color: #b8ecff;
+      font-size: 11px; color: #b8ecff;
       flex: 1; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap;
     }
@@ -98,7 +101,7 @@
     <div id="mediaControls">
       <div id="mediaLabel">Musique</div>
       <button id="btnMediaPause" type="button">Pause</button>
-      <button id="btnMediaNext" type="button">Suivant</button>
+      <button id="btnMediaNext" type="button">Suiv.</button>
       <button id="btnMediaStop" type="button">Stop</button>
     </div>
   </div>
@@ -380,7 +383,7 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTEUR YOUTUBE INTEGRE + RECHERCHE DE VIDEOS LISIBLES
+// 3. LECTEUR YOUTUBE INTEGRE (200x200 MIN) + RECHERCHE
 // =========================================================
 let ytPlayer = null;
 let ytPlaylistIds = [];
@@ -395,8 +398,8 @@ document.head.appendChild(tag);
 }
 window.onYouTubeIframeAPIReady = function() {
 ytPlayer = new YT.Player('ytPlayer', {
-height: '100%',
-width: '100%',
+height: '200',
+width: '200',
 playerVars: {
 autoplay: 1,
 controls: 1,
@@ -430,7 +433,6 @@ playNextYtInQueue();
 }
 },
 onError: function() {
-// Video bloquee / non integrable (101 / 150) : passage automatique a la suivante
 if (ytPlaylistIds.length > 1 && ytPlaylistIdx + 1 < ytPlaylistIds.length) {
 statusEl.textContent = 'Video restreinte, essai de la suivante (' + (ytPlaylistIdx + 2) + '/' + ytPlaylistIds.length + ')...';
 playNextYtInQueue();
@@ -477,7 +479,6 @@ return null;
 }
 async function searchYouTubeEmbeddableIds(query) {
 const foundIds = [];
-// 1. Si l'utilisateur a saisi une cle API YouTube Data v3 : filtre officiel videoEmbeddable=true
 if (ytApiKey) {
 try {
 const apiUrl = buildApiUrl(['www', 'googleapis', 'com'], 'youtube/v3/search', {
@@ -498,7 +499,6 @@ if (isValidYtId(id) && foundIds.indexOf(id) === -1) foundIds.push(id);
 if (foundIds.length) return foundIds;
 } catch (e) {}
 }
-// 2. Sans cle API : recherche via instances Piped API (CORS actif)
 const pipedHosts = [
 ['pipedapi', 'kavin', 'rocks'],
 ['pipedapi', 'adminforge', 'de'],
@@ -524,7 +524,6 @@ if (foundIds.length >= 10) break;
 if (foundIds.length) return foundIds;
 } catch (e) {}
 }
-// 3. Repli : instances Invidious API
 const invHosts = [
 ['inv', 'nadeko', 'net'],
 ['invidious', 'nerdvpn', 'de'],
@@ -747,7 +746,6 @@ speakFrench("Je lance " + playedLabel + ".");
 return;
 }
 }
-// Recherche de vrais identifiants video YouTube lisibles dans la page
 const ytIds = await searchYouTubeEmbeddableIds(songQuery);
 if (ytIds.length > 0) {
 triggerAnimation('happyJump', 2.4);
@@ -755,7 +753,6 @@ playYouTubeQueue(ytIds, 'YouTube : ' + songQuery);
 speakFrench("Je lance " + songQuery + " sur YouTube.");
 return;
 }
-// Dernier recours si YouTube ne renvoie rien : Audius
 const fallbackAudius = await searchAndPlayAudius(songQuery);
 if (fallbackAudius) {
 triggerAnimation('happyJump', 2.4);
@@ -1371,13 +1368,13 @@ const lThumb2 = hum.getNormalizedBoneNode('leftThumbIntermediate');
 const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
 const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
 const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
-if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.1
-5; }
+if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
 if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
 if (lThumb2) { lThumb2.rotation.y = 0.22; }
 if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
 if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; }
-if (rThumb2) { rThumb2.rotation.y = -0.22; }
+if (rThumb2) { rThumb2.rotation.y = -0.22
+; }
 }
 let currentVrm = null;
 let bones = {};
