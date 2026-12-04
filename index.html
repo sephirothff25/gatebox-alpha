@@ -84,11 +84,12 @@
 </head>
 <body>
   <div id="hud">
-    <select id="voiceSelect" style="max-width:115px; font-weight:normal"></select>
+    <select id="voiceSelect" style="max-width:110px; font-weight:normal"></select>
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
-    <input id="sayInput" type="text" placeholder="Parler ou coller lien YouTube..." style="flex:1; min-width:100px; font-weight:normal" />
+    <button id="btnYtKey" type="button" title="Optionnel : cle API YouTube Data v3">Cle YT</button>
+    <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:95px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
   </div>
 
@@ -130,6 +131,7 @@
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
+    const btnYtKey = document.getElementById('btnYtKey');
 
     const mediaBar = document.getElementById('mediaBar');
     const ytBox = document.getElementById('ytBox');
@@ -138,6 +140,19 @@
     const btnMediaNext = document.getElementById('btnMediaNext');
     const btnMediaStop = document.getElementById('btnMediaStop');
     const audioPlayer = document.getElementById('audioPlayer');
+
+    let ytApiKey = localStorage.getItem('miku_yt_api_key') || '';
+    if (ytApiKey) btnYtKey.classList.add('active');
+
+    btnYtKey.addEventListener('click', () => {
+      const val = prompt('Collez votre cle API YouTube Data v3 (optionnel, vide pour effacer) :', ytApiKey);
+      if (val !== null) {
+        ytApiKey = val.trim();
+        localStorage.setItem('miku_yt_api_key', ytApiKey);
+        btnYtKey.classList.toggle('active', Boolean(ytApiKey));
+        statusEl.textContent = ytApiKey ? 'Cle API YouTube enregistree' : 'Cle API YouTube effacee';
+      }
+    });
 
     let isSpeaking = false;
     let isListening = false;
@@ -281,28 +296,25 @@
 
         const segments = text.match(/[^.!?,;:]+[.!?,;:]*/g) || [text];
         const idx = parseInt(voiceSelect.value, 10);
-        const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
-
-        let currentIdx = 0;
-        function speakNextSegment() {
-          if (currentIdx >= segments.length) {
-            clearTimeout(stopTimer);
-            finishSpeaking(keepAwakeAfter);
-            return;
-          }
-          const raw = segments[currentIdx++];
-          const clean = raw.trim();
-          if (!clean) { speakNextSegment(); return; }
-
-          const u = new SpeechSynthesisUtterance(clean);
-          u.lang = 'fr-FR';
-          u.rate = 1.02;
-          u.pitch = 1.38;
-          u.volume = 1.0;
-          if (chosenVoice) u.voice = chosenVoice;
-
-          u.onstart = () => { isSpeaking = true; };
-          u.onend = () => {
+const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
+let currentIdx = 0;
+function speakNextSegment() {
+if (currentIdx >= segments.length) {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+return;
+}
+const raw = segments[currentIdx++];
+const clean = raw.trim();
+if (!clean) { speakNextSegment(); return; }
+const u = new SpeechSynthesisUtterance(clean);
+u.lang = 'fr-FR';
+u.rate = 1.02;
+u.pitch = 1.38;
+u.volume = 1.0;
+if (chosenVoice) u.voice = chosenVoice;
+u.onstart = () => { isSpeaking = true; };
+u.onend = () => {
 const lastChar = clean.slice(-1);
 const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
 const pauseMs = isEndSentence ? 300 : 140;
@@ -326,7 +338,7 @@ finishSpeaking(keepAwakeAfter);
 }
 }
 // =========================================================
-// 2. OUTILS RESEAU & URLS ASSEMBLEES (ANTI-COUPURE)
+// 2. OUTILS RESEAU & URLS ASSEMBLEES
 // =========================================================
 function buildApiUrl(hostParts, path, paramsObj) {
 const host = hostParts.join('.');
@@ -359,7 +371,7 @@ resolve(JSON.parse(xhr.responseText));
 reject(new Error('JSON invalide'));
 }
 } else {
-reject(new Error('HTTP ' + xhr.status + ' (' + (xhr.responseURL || url) + ')'));
+reject(new Error('HTTP ' + xhr.status));
 }
 };
 xhr.onerror = function() { reject(new Error('Reseau XHR')); };
@@ -368,11 +380,11 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTEUR YOUTUBE INTEGRE (SAUT AUTO DES VIDEOS BLOQUEES)
+// 3. LECTEUR YOUTUBE INTEGRE + RECHERCHE DE VIDEOS LISIBLES
 // =========================================================
 let ytPlayer = null;
-let ytApiReady = false;
-let ytSkipAttempts = 0;
+let ytPlaylistIds = [];
+let ytPlaylistIdx = 0;
 let pendingYtAction = null;
 function loadYouTubeApi() {
 if (document.getElementById('ytApiScript')) return;
@@ -382,7 +394,6 @@ tag.src = ['https:/', 'youtube.com', 'iframe_api'].join('/');
 document.head.appendChild(tag);
 }
 window.onYouTubeIframeAPIReady = function() {
-ytApiReady = true;
 ytPlayer = new YT.Player('ytPlayer', {
 height: '100%',
 width: '100%',
@@ -402,7 +413,6 @@ fn();
 },
 onStateChange: function(ev) {
 if (ev.data === YT.PlayerState.PLAYING) {
-ytSkipAttempts = 0;
 isMusicPlaying = true;
 btnMediaPause.textContent = 'Pause';
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
@@ -416,24 +426,34 @@ mediaLabel.textContent = vData.title;
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
 } else if (ev.data === YT.PlayerState.ENDED) {
-isMusicPlaying = false;
-btnMediaPause.textContent = 'Lire';
+playNextYtInQueue();
 }
 },
-onError: function(ev) {
-// Codes 101 et 150 = video restreinte / non integrable : saut automatique au resultat suivant
-if ((ev.data === 101 || ev.data === 150 || ev.data === 100) && ytSkipAttempts < 8) {
-ytSkipAttempts++;
-statusEl.textContent = 'Video restreinte, passage a la suivante (' + ytSkipAttempts + '/8)...';
-try { ytPlayer.nextVideo(); } catch (e) {}
+onError: function() {
+// Video bloquee / non integrable (101 / 150) : passage automatique a la suivante
+if (ytPlaylistIds.length > 1 && ytPlaylistIdx + 1 < ytPlaylistIds.length) {
+statusEl.textContent = 'Video restreinte, essai de la suivante (' + (ytPlaylistIdx + 2) + '/' + ytPlaylistIds.length + ')...';
+playNextYtInQueue();
 } else {
-statusEl.textContent = 'Aucune video sans restriction trouvee pour cette recherche.';
+statusEl.textContent = 'Aucune video sans restriction disponible pour ce titre.';
 isMusicPlaying = false;
 }
 }
 }
 });
 };
+function playNextYtInQueue() {
+if (ytPlaylistIdx + 1 < ytPlaylistIds.length) {
+ytPlaylistIdx++;
+const nextId = ytPlaylistIds[ytPlaylistIdx];
+if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+ytPlayer.loadVideoById(nextId);
+}
+} else {
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+}
+}
 function isValidYtId(s) {
 if (!s || s.length !== 11) return false;
 const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
@@ -455,6 +475,82 @@ if (isValidYtId(cand)) return cand;
 }
 return null;
 }
+async function searchYouTubeEmbeddableIds(query) {
+const foundIds = [];
+// 1. Si l'utilisateur a saisi une cle API YouTube Data v3 : filtre officiel videoEmbeddable=true
+if (ytApiKey) {
+try {
+const apiUrl = buildApiUrl(['www', 'googleapis', 'com'], 'youtube/v3/search', {
+part: 'snippet',
+q: query,
+type: 'video',
+videoEmbeddable: 'true',
+maxResults: 10,
+key: ytApiKey
+});
+const data = await getJsonXHR(apiUrl);
+if (data && Array.isArray(data.items)) {
+for (let i = 0; i < data.items.length; i++) {
+const id = data.items[i] && data.items[i].id && data.items[i].id.videoId;
+if (isValidYtId(id) && foundIds.indexOf(id) === -1) foundIds.push(id);
+}
+}
+if (foundIds.length) return foundIds;
+} catch (e) {}
+}
+// 2. Sans cle API : recherche via instances Piped API (CORS actif)
+const pipedHosts = [
+['pipedapi', 'kavin', 'rocks'],
+['pipedapi', 'adminforge', 'de'],
+['api', 'piped', 'private', 'coffee'],
+['pipedapi', 'smnz', 'de']
+];
+for (let h = 0; h < pipedHosts.length; h++) {
+try {
+const url = buildApiUrl(pipedHosts[h], 'search', {
+q: query,
+filter: 'videos'
+});
+const res = await getJsonXHR(url);
+const items = (res && Array.isArray(res.items)) ? res.items : [];
+for (let i = 0; i < items.length; i++) {
+const itemUrl = items[i] && items[i].url ? items[i].url : '';
+const id = extractYouTubeId(itemUrl);
+if (isValidYtId(id) && foundIds.indexOf(id) === -1) {
+foundIds.push(id);
+if (foundIds.length >= 10) break;
+}
+}
+if (foundIds.length) return foundIds;
+} catch (e) {}
+}
+// 3. Repli : instances Invidious API
+const invHosts = [
+['inv', 'nadeko', 'net'],
+['invidious', 'nerdvpn', 'de'],
+['yewtu', 'be']
+];
+for (let h = 0; h < invHosts.length; h++) {
+try {
+const url = buildApiUrl(invHosts[h], 'api/v1/search', {
+q: query,
+type: 'video'
+});
+const items = await getJsonXHR(url);
+if (Array.isArray(items)) {
+for (let i = 0; i < items.length; i++) {
+const id = items[i] && items[i].videoId;
+if (isValidYtId(id) && foundIds.indexOf(id) === -1) {
+foundIds.push(id);
+if (foundIds.length >= 10) break;
+}
+}
+}
+if (foundIds.length) return foundIds;
+} catch (e) {}
+}
+return foundIds;
+}
 function stopAllMedia() {
 try {
 audioPlayer.pause();
@@ -464,6 +560,8 @@ audioPlayer.load();
 if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
 try { ytPlayer.stopVideo(); } catch (e) {}
 }
+ytPlaylistIds = [];
+ytPlaylistIdx = 0;
 ytBox.classList.remove('show');
 btnMediaNext.style.display = 'none';
 activeMediaType = '';
@@ -498,9 +596,8 @@ statusEl.textContent = 'Lecture en cours';
 }
 });
 btnMediaNext.addEventListener('click', () => {
-if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.nextVideo === 'function') {
-ytSkipAttempts = 0;
-try { ytPlayer.nextVideo(); } catch (e) {}
+if (activeMediaType === 'youtube') {
+playNextYtInQueue();
 }
 });
 btnMediaStop.addEventListener('click', () => {
@@ -511,26 +608,19 @@ audioPlayer.addEventListener('ended', () => {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
 });
-function startYouTubeInPage(mode, value, labelText) {
+function playYouTubeQueue(videoIds, labelText) {
 stopAllMedia();
-ytSkipAttempts = 0;
+ytPlaylistIds = videoIds.slice();
+ytPlaylistIdx = 0;
 activeMediaType = 'youtube';
 mediaBar.classList.add('show');
 ytBox.classList.add('show');
-btnMediaNext.style.display = (mode === 'search') ? '' : 'none';
+btnMediaNext.style.display = ytPlaylistIds.length > 1 ? '' : 'none';
 mediaLabel.textContent = labelText || 'YouTube';
 btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
 const runLoad = () => {
-if (mode === 'id') {
-ytPlayer.loadVideoById(value);
-} else {
-// Ajout de "remix cover live" pour cibler davantage de videos autorisees
-ytPlayer.loadPlaylist({
-listType: 'search',
-list: value + ' remix OR cover OR live'
-});
-}
+ytPlayer.loadVideoById(ytPlaylistIds[0]);
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
 };
 if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
@@ -624,7 +714,7 @@ const plain = normalizePlain(trimmed);
 const directId = extractYouTubeId(trimmed);
 if (directId) {
 triggerAnimation('happyJump', 2.2);
-startYouTubeInPage('id', directId, 'Video YouTube');
+playYouTubeQueue([directId], 'Video YouTube');
 speakFrench("Je lance votre video YouTube dans la page.");
 return;
 }
@@ -648,7 +738,7 @@ const songQuery = trimmed
 .replace(/\s+/g, ' ')
 .trim() || 'Hatsune Miku';
 triggerAnimation('think', 2.0);
-statusEl.textContent = 'Recherche musique : ' + songQuery + '...';
+statusEl.textContent = 'Recherche : ' + songQuery + '...';
 if (!forceYoutube) {
 const playedLabel = await searchAndPlayAudius(songQuery);
 if (playedLabel) {
@@ -657,10 +747,22 @@ speakFrench("Je lance " + playedLabel + ".");
 return;
 }
 }
-// Bascule vers YouTube integre avec saut automatique des videos restreintes
+// Recherche de vrais identifiants video YouTube lisibles dans la page
+const ytIds = await searchYouTubeEmbeddableIds(songQuery);
+if (ytIds.length > 0) {
 triggerAnimation('happyJump', 2.4);
-startYouTubeInPage('search', songQuery, 'YouTube : ' + songQuery);
-speakFrench("Je recherche une version lisible de " + songQuery + " sur YouTube.");
+playYouTubeQueue(ytIds, 'YouTube : ' + songQuery);
+speakFrench("Je lance " + songQuery + " sur YouTube.");
+return;
+}
+// Dernier recours si YouTube ne renvoie rien : Audius
+const fallbackAudius = await searchAndPlayAudius(songQuery);
+if (fallbackAudius) {
+triggerAnimation('happyJump', 2.4);
+speakFrench("Je lance " + fallbackAudius + ".");
+return;
+}
+speakFrench("Desolee, je n'ai trouve aucune video lisible pour " + songQuery + ".");
 }
 // =========================================================
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
@@ -1013,9 +1115,8 @@ statusEl.textContent = 'Reprise de la lecture';
 return;
 }
 if (plain === 'suivant' || plain === 'morceau suivant' || plain === 'video suivante') {
-if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.nextVideo === 'function') {
-ytSkipAttempts = 0;
-try { ytPlayer.nextVideo(); } catch (e) {}
+if (activeMediaType === 'youtube') {
+playNextYtInQueue();
 }
 restoreMediaVolume();
 return;
@@ -1270,7 +1371,8 @@ const lThumb2 = hum.getNormalizedBoneNode('leftThumbIntermediate');
 const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
 const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
 const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
-if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
+if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.1
+5; }
 if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
 if (lThumb2) { lThumb2.rotation.y = 0.22; }
 if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
