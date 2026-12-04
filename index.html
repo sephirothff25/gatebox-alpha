@@ -43,16 +43,27 @@
     #mediaBar {
       position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
       z-index: 48;
-      display: none; align-items: center; gap: 8px;
+      display: none; flex-direction: column; align-items: center; gap: 6px;
       background: rgba(0, 22, 42, 0.94);
       border: 1px solid #00d9ff;
-      border-radius: 12px; padding: 6px 12px;
-      max-width: 94%;
+      border-radius: 12px; padding: 8px 12px;
+      width: min(360px, 94%);
     }
     #mediaBar.show { display: flex; }
+    #ytBox {
+      width: 100%; aspect-ratio: 16 / 9;
+      border-radius: 8px; overflow: hidden;
+      border: 1px solid #00d9ff;
+      background: #000000;
+      display: none;
+    }
+    #ytBox.show { display: block; }
+    #mediaControls {
+      display: flex; align-items: center; gap: 6px; width: 100%;
+    }
     #mediaLabel {
       font-size: 12px; color: #b8ecff;
-      max-width: 190px; overflow: hidden;
+      flex: 1; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap;
     }
 
@@ -82,10 +93,13 @@
   </div>
 
   <div id="mediaBar">
-    <div id="mediaLabel">Musique</div>
-    <button id="btnMediaPause" type="button">Pause</button>
-    <button id="btnYtExt" type="button">YouTube</button>
-    <button id="btnMediaStop" type="button">Stop</button>
+    <div id="ytBox"><div id="ytPlayer"></div></div>
+    <div id="mediaControls">
+      <div id="mediaLabel">Musique</div>
+      <button id="btnMediaPause" type="button">Pause</button>
+      <button id="btnMediaNext" type="button">Suivant</button>
+      <button id="btnMediaStop" type="button">Stop</button>
+    </div>
   </div>
 
   <audio id="audioPlayer" preload="none"></audio>
@@ -118,17 +132,17 @@
     const btnAuto = document.getElementById('btnAuto');
 
     const mediaBar = document.getElementById('mediaBar');
+    const ytBox = document.getElementById('ytBox');
     const mediaLabel = document.getElementById('mediaLabel');
     const btnMediaPause = document.getElementById('btnMediaPause');
-    const btnYtExt = document.getElementById('btnYtExt');
+    const btnMediaNext = document.getElementById('btnMediaNext');
     const btnMediaStop = document.getElementById('btnMediaStop');
     const audioPlayer = document.getElementById('audioPlayer');
 
     let isSpeaking = false;
     let isListening = false;
     let isMusicPlaying = false;
-    let lastMusicQuery = 'Hatsune Miku';
-    let ytPopupWindow = null;
+    let activeMediaType = '';
     let isDucked = false;
     let duckRestoreTimer = null;
     let autoStandby = true;
@@ -155,6 +169,10 @@
       try {
         audioPlayer.volume = clamped / 100;
       } catch (e) {}
+
+      if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
+        try { ytPlayer.setVolume(clamped); } catch (e) {}
+      }
     }
 
     function duckMediaVolume(durationMs = 10000) {
@@ -285,23 +303,22 @@
 
           u.onstart = () => { isSpeaking = true; };
           u.onend = () => {
-            const lastChar = clean.slice(-1);
-            const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
-            const pauseMs = isEndSentence ? 300 : 140;
-            if (currentIdx < segments.length) {
-              setTimeout(speakNextSegment, pauseMs);
-            } else {
-              clearTimeout(stopTimer);
-              finishSpeaking(keepAwakeAfter);
-            }
-          };
-          u.onerror = () => {
-            clearTimeout(stopTimer);
-            finishSpeaking(keepAwakeAfter);
-          };
-          window.speechSynthesis.speak(u);
-        }
-
+const lastChar = clean.slice(-1);
+const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
+const pauseMs = isEndSentence ? 300 : 140;
+if (currentIdx < segments.length) {
+setTimeout(speakNextSegment, pauseMs);
+} else {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+}
+};
+u.onerror = () => {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+};
+window.speechSynthesis.speak(u);
+}
 speakNextSegment();
 } catch (e) {
 clearTimeout(stopTimer);
@@ -351,32 +368,92 @@ xhr.send();
 });
 }
 // =========================================================
-// 3. LECTURE MUSIQUE INTERNE (AUDIUS + RADIOS) & POPUP YOUTUBE
+// 3. LECTEUR YOUTUBE INTEGRE (SAUT AUTO DES VIDEOS BLOQUEES)
 // =========================================================
-function closeYouTubePopup() {
-if (ytPopupWindow && !ytPopupWindow.closed) {
-try { ytPopupWindow.close(); } catch (e) {}
+let ytPlayer = null;
+let ytApiReady = false;
+let ytSkipAttempts = 0;
+let pendingYtAction = null;
+function loadYouTubeApi() {
+if (document.getElementById('ytApiScript')) return;
+const tag = document.createElement('script');
+tag.id = 'ytApiScript';
+tag.src = ['https:/', 'youtube.com', 'iframe_api'].join('/');
+document.head.appendChild(tag);
 }
-ytPopupWindow = null;
+window.onYouTubeIframeAPIReady = function() {
+ytApiReady = true;
+ytPlayer = new YT.Player('ytPlayer', {
+height: '100%',
+width: '100%',
+playerVars: {
+autoplay: 1,
+controls: 1,
+rel: 0,
+playsinline: 1
+},
+events: {
+onReady: function() {
+if (pendingYtAction) {
+const fn = pendingYtAction;
+pendingYtAction = null;
+fn();
 }
-function openYouTubePopup(queryOrUrl) {
-stopAllMedia();
-let targetUrl = '';
-if (queryOrUrl.startsWith('http://') || queryOrUrl.startsWith('https://')) {
-targetUrl = queryOrUrl;
+},
+onStateChange: function(ev) {
+if (ev.data === YT.PlayerState.PLAYING) {
+ytSkipAttempts = 0;
+isMusicPlaying = true;
+btnMediaPause.textContent = 'Pause';
+setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
+try {
+const vData = ytPlayer.getVideoData();
+if (vData && vData.title) {
+mediaLabel.textContent = vData.title;
+}
+} catch (e) {}
+} else if (ev.data === YT.PlayerState.PAUSED) {
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+} else if (ev.data === YT.PlayerState.ENDED) {
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+}
+},
+onError: function(ev) {
+// Codes 101 et 150 = video restreinte / non integrable : saut automatique au resultat suivant
+if ((ev.data === 101 || ev.data === 150 || ev.data === 100) && ytSkipAttempts < 8) {
+ytSkipAttempts++;
+statusEl.textContent = 'Video restreinte, passage a la suivante (' + ytSkipAttempts + '/8)...';
+try { ytPlayer.nextVideo(); } catch (e) {}
 } else {
-targetUrl = buildApiUrl(['www', 'youtube', 'com'], 'results', {
-search_query: queryOrUrl
-});
+statusEl.textContent = 'Aucune video sans restriction trouvee pour cette recherche.';
+isMusicPlaying = false;
 }
-ytPopupWindow = window.open(
-targetUrl,
-'MikuYouTubeWindow',
-'width=460,height=640,menubar=no,toolbar=no,location=yes,status=no'
-);
-mediaBar.classList.add('show');
-mediaLabel.textContent = 'YouTube : ' + queryOrUrl;
-btnMediaPause.style.display = 'none';
+}
+}
+});
+};
+function isValidYtId(s) {
+if (!s || s.length !== 11) return false;
+const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
+for (let i = 0; i < 11; i++) {
+if (ok.indexOf(s.charAt(i)) === -1) return false;
+}
+return true;
+}
+function extractYouTubeId(text) {
+const trimmed = text.trim();
+if (isValidYtId(trimmed)) return trimmed;
+const markers = ['v=', 'youtu.be/', 'embed/', 'shorts/'];
+for (let i = 0; i < markers.length; i++) {
+const idx = trimmed.indexOf(markers[i]);
+if (idx !== -1) {
+const cand = trimmed.slice(idx + markers[i].length, idx + markers[i].length + 11);
+if (isValidYtId(cand)) return cand;
+}
+}
+return null;
 }
 function stopAllMedia() {
 try {
@@ -384,18 +461,30 @@ audioPlayer.pause();
 audioPlayer.removeAttribute('src');
 audioPlayer.load();
 } catch (e) {}
-closeYouTubePopup();
+if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+try { ytPlayer.stopVideo(); } catch (e) {}
+}
+ytBox.classList.remove('show');
+btnMediaNext.style.display = 'none';
+activeMediaType = '';
 isMusicPlaying = false;
-btnMediaPause.style.display = '';
 mediaBar.classList.remove('show');
 }
 function pauseAllMedia() {
-try { audioPlayer.pause(); } catch (e) {}
+if (activeMediaType === 'audio') {
+audioPlayer.pause();
+} else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+try { ytPlayer.pauseVideo(); } catch (e) {}
+}
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
 }
 function resumeAllMedia() {
-try { audioPlayer.play().catch(() => {}); } catch (e) {}
+if (activeMediaType === 'audio') {
+audioPlayer.play().catch(() => {});
+} else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+try { ytPlayer.playVideo(); } catch (e) {}
+}
 isMusicPlaying = true;
 btnMediaPause.textContent = 'Pause';
 }
@@ -408,8 +497,11 @@ resumeAllMedia();
 statusEl.textContent = 'Lecture en cours';
 }
 });
-btnYtExt.addEventListener('click', () => {
-openYouTubePopup(lastMusicQuery);
+btnMediaNext.addEventListener('click', () => {
+if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.nextVideo === 'function') {
+ytSkipAttempts = 0;
+try { ytPlayer.nextVideo(); } catch (e) {}
+}
 });
 btnMediaStop.addEventListener('click', () => {
 stopAllMedia();
@@ -419,6 +511,35 @@ audioPlayer.addEventListener('ended', () => {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
 });
+function startYouTubeInPage(mode, value, labelText) {
+stopAllMedia();
+ytSkipAttempts = 0;
+activeMediaType = 'youtube';
+mediaBar.classList.add('show');
+ytBox.classList.add('show');
+btnMediaNext.style.display = (mode === 'search') ? '' : 'none';
+mediaLabel.textContent = labelText || 'YouTube';
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
+const runLoad = () => {
+if (mode === 'id') {
+ytPlayer.loadVideoById(value);
+} else {
+// Ajout de "remix cover live" pour cibler davantage de videos autorisees
+ytPlayer.loadPlaylist({
+listType: 'search',
+list: value + ' remix OR cover OR live'
+});
+}
+setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
+};
+if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+runLoad();
+} else {
+pendingYtAction = runLoad;
+loadYouTubeApi();
+}
+}
 async function searchAndPlayAudius(query) {
 const hosts = [
 ['discoveryprovider', 'audius', 'co'],
@@ -445,9 +566,10 @@ stopAllMedia();
 audioPlayer.src = streamUrl;
 audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
 await audioPlayer.play();
+activeMediaType = 'audio';
 mediaBar.classList.add('show');
+btnMediaNext.style.display = 'none';
 mediaLabel.textContent = label;
-btnMediaPause.style.display = '';
 btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
 return label;
@@ -482,9 +604,10 @@ stopAllMedia();
 audioPlayer.src = stream;
 audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
 await audioPlayer.play();
+activeMediaType = 'audio';
 mediaBar.classList.add('show');
+btnMediaNext.style.display = 'none';
 mediaLabel.textContent = 'Radio : ' + st.name;
-btnMediaPause.style.display = '';
 btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
 return st.name;
@@ -498,11 +621,11 @@ return null;
 async function handleMusicCommand(rawQuery) {
 const trimmed = rawQuery.trim();
 const plain = normalizePlain(trimmed);
-if (trimmed.includes('youtube.com') || trimmed.includes('youtu.be/')) {
-lastMusicQuery = trimmed;
+const directId = extractYouTubeId(trimmed);
+if (directId) {
 triggerAnimation('happyJump', 2.2);
-openYouTubePopup(trimmed);
-speakFrench("J'ouvre votre lien YouTube. Dites Miku stop pour fermer la fenetre.");
+startYouTubeInPage('id', directId, 'Video YouTube');
+speakFrench("Je lance votre video YouTube dans la page.");
 return;
 }
 if (plain.includes('radio')) {
@@ -510,7 +633,6 @@ const stationName = trimmed
 .replace(/\b(miku|mets|lance|ecoute|écouter|joue|la|radio|fm|webradio)\b/gi, ' ')
 .replace(/\s+/g, ' ')
 .trim() || 'FIP';
-lastMusicQuery = 'radio ' + stationName;
 triggerAnimation('think', 2.0);
 statusEl.textContent = 'Recherche radio : ' + stationName + '...';
 const playedRadio = await searchAndPlayRadio(stationName);
@@ -525,7 +647,6 @@ const songQuery = trimmed
 .replace(/\b(miku|joue|mets|lance|ecoute|écouter|lire|lis|ouvre|sur youtube|youtube|la musique|une musique|la chanson|une chanson|de la musique|du)\b/gi, ' ')
 .replace(/\s+/g, ' ')
 .trim() || 'Hatsune Miku';
-lastMusicQuery = songQuery;
 triggerAnimation('think', 2.0);
 statusEl.textContent = 'Recherche musique : ' + songQuery + '...';
 if (!forceYoutube) {
@@ -536,10 +657,10 @@ speakFrench("Je lance " + playedLabel + ".");
 return;
 }
 }
-// Ouverture dans la fenetre YouTube dediee pilotable a l'ouverture/fermeture
+// Bascule vers YouTube integre avec saut automatique des videos restreintes
 triggerAnimation('happyJump', 2.4);
-openYouTubePopup(songQuery);
-speakFrench("J'ouvre " + songQuery + " sur YouTube. Dites Miku ferme YouTube pour fermer la fenetre.");
+startYouTubeInPage('search', songQuery, 'YouTube : ' + songQuery);
+speakFrench("Je recherche une version lisible de " + songQuery + " sur YouTube.");
 }
 // =========================================================
 // 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
@@ -873,7 +994,7 @@ q = extracted.command;
 awakeUntil = 0;
 const low = q.toLowerCase();
 const plain = normalizePlain(q);
-if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('ferme youtube') || plain.includes('coupe youtube')) {
+if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
 stopAllMedia();
 triggerAnimation('nod', 1.6);
 speakFrench("J'ai arrete la lecture.");
@@ -891,7 +1012,15 @@ restoreMediaVolume();
 statusEl.textContent = 'Reprise de la lecture';
 return;
 }
-if (q.includes('youtube.com') || q.includes('youtu.be/') || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique') || plain.includes('radio')) {
+if (plain === 'suivant' || plain === 'morceau suivant' || plain === 'video suivante') {
+if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.nextVideo === 'function') {
+ytSkipAttempts = 0;
+try { ytPlayer.nextVideo(); } catch (e) {}
+}
+restoreMediaVolume();
+return;
+}
+if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique') || plain.includes('radio')) {
 handleMusicCommand(q);
 return;
 }
@@ -955,6 +1084,7 @@ triggerAnimation('nod', 2.0);
 const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply);
 }
+loadYouTubeApi();
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
