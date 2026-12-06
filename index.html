@@ -277,7 +277,7 @@
       } else {
         duckMediaVolume(10000);
       }
-      if (autoStandby && activeMediaType !== 'youtube') {
+      if (autoStandby) {
         startStandbyMic();
       }
     }
@@ -376,7 +376,7 @@ if (s.normalize) {
 s = s.normalize('NFD');
 }
 let out = '';
-const punct = '?!.,;:\'"()[]{}';
+const punct = ?!.,;:'"()[]{};
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -451,7 +451,6 @@ fn();
 },
 onStateChange: function(ev) {
 if (ev.data === YT.PlayerState.PLAYING) {
-stopSpeechRecognition();
 isMusicPlaying = true;
 btnMediaPause.textContent = 'Pause';
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
@@ -461,6 +460,7 @@ if (vData && vData.title) {
 mediaLabel.textContent = vData.title;
 }
 } catch (e) {}
+if (autoStandby && !isSpeaking) startStandbyMic();
 } else if (ev.data === YT.PlayerState.PAUSED) {
 isMusicPlaying = false;
 btnMediaPause.textContent = 'Lire';
@@ -487,7 +487,6 @@ if (ytPlaylistIdx + 1 < ytPlaylistIds.length) {
 ytPlaylistIdx++;
 const nextId = ytPlaylistIds[ytPlaylistIdx];
 if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-stopSpeechRecognition();
 ytPlayer.loadVideoById(nextId);
 }
 } else {
@@ -622,7 +621,6 @@ function resumeAllMedia() {
 if (activeMediaType === 'audio') {
 audioPlayer.play().catch(() => {});
 } else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.playVideo === 'function') {
-stopSpeechRecognition();
 try { ytPlayer.playVideo(); } catch (e) {}
 }
 isMusicPlaying = true;
@@ -652,7 +650,6 @@ btnMediaPause.textContent = 'Lire';
 });
 function playYouTubeQueue(videoIds, labelText) {
 stopAllMedia();
-stopSpeechRecognition();
 ytPlaylistIds = videoIds.slice();
 ytPlaylistIdx = 0;
 activeMediaType = 'youtube';
@@ -663,9 +660,9 @@ mediaLabel.textContent = labelText || 'YouTube';
 btnMediaPause.textContent = 'Pause';
 isMusicPlaying = true;
 const runLoad = () => {
-stopSpeechRecognition();
 ytPlayer.loadVideoById(ytPlaylistIds[0]);
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
+if (autoStandby && !isSpeaking) startStandbyMic();
 };
 if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
 runLoad();
@@ -994,7 +991,7 @@ list: 'search',
 srsearch: topic,
 srlimit: 1,
 format: 'json',
-origin: '*'
+origin: ''
 });
 const searchData = await getJsonXHR(searchUrl);
 const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
@@ -1013,7 +1010,7 @@ explaintext: 1,
 redirects: 1,
 titles: bestTitle,
 format: 'json',
-origin: '*'
+origin: ''
 });
 const extractData = await getJsonXHR(extractUrl);
 const pages = (extractData && extractData.query && extractData.query.pages)
@@ -1084,7 +1081,7 @@ let cleaned = low
 .split('moins').join('-')
 .split(',').join('.');
 let expr = '';
-const allowed = '0123456789+*/.-';
+const allowed = '0123456789+/.-';
 for (let i = 0; i < cleaned.length; i++) {
 const ch = cleaned.charAt(i);
 if (allowed.indexOf(ch) !== -1) expr += ch;
@@ -1094,7 +1091,7 @@ let opIdx = -1;
 let opChar = '';
 for (let i = 1; i < expr.length; i++) {
 const c = expr.charAt(i);
-if (c === '+' || c === '-' || c === '*' || c === '/') {
+if (c === '+' || c === '-' || c === '' || c === '/') {
 opIdx = i;
 opChar = c;
 break;
@@ -1250,12 +1247,19 @@ if (!txt) return;
 sayInput.value = '';
 processQuestion(txt, false);
 });
+sayInput.addEventListener('keydown', (e) => {
+if (e.key === 'Enter') {
+const txt = sayInput.value.trim();
+if (!txt) return;
+sayInput.value = '';
+processQuestion(txt, false);
+}
+});
 // =========================================================
 // 7. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
-if (activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil) return;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) {
 statusEl.textContent = 'Micro non supporte sur ce navigateur';
@@ -1297,7 +1301,7 @@ statusEl.textContent = "Autorisez le micro puis activez Veille Miku";
 };
 recognition.onend = () => {
 isListening = false;
-if (autoStandby && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil)) {
+if (autoStandby && !isSpeaking) {
 restartTimer = setTimeout(startStandbyMic, 1500);
 }
 };
@@ -1349,15 +1353,15 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 const ringInner = new THREE.Mesh(
-  new THREE.RingGeometry(0.34, 0.37, 64),
-  new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
+new THREE.RingGeometry(0.34, 0.37, 64),
+new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
 );
 ringInner.rotation.x = -Math.PI / 2;
 ringInner.position.y = 0.005;
 scene.add(ringInner);
 const ringOuter = new THREE.Mesh(
-  new THREE.RingGeometry(0.43, 0.45, 64),
-  new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+new THREE.RingGeometry(0.43, 0.45, 64),
+new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
 );
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
@@ -1368,7 +1372,7 @@ if (e.touches.length === 1) {
 lastX = e.touches[0].clientX;
 touchMoved = false;
 }
-if (autoStandby && !isListening && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying)) {
+if (autoStandby && !isListening && !isSpeaking) {
 startStandbyMic();
 }
 });
