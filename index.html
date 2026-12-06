@@ -178,6 +178,8 @@
     let currentAnim = null;
     let animStartTime = 0;
     let animDuration = 0;
+    let nextIdleAnimTime = 6.0;
+    let lastIdlePick = '';
 
     function triggerAnimation(name, durationSec = 2.4) {
       currentAnim = name;
@@ -300,7 +302,7 @@
           if (cur.trim()) out.push(cur.trim());
           cur = '';
         }
-      }
+}
 if (cur.trim()) out.push(cur.trim());
 return out.length ? out : [text];
 }
@@ -777,7 +779,7 @@ const trimmed = rawQuery.trim();
 const plain = normalizePlain(trimmed);
 const directId = extractYouTubeId(trimmed);
 if (directId) {
-triggerAnimation('happyJump', 2.2);
+triggerAnimation('happyJump', 2.4);
 playYouTubeQueue([directId], 'Video YouTube');
 speakFrench("Je lance votre video YouTube dans la page.");
 return;
@@ -786,11 +788,11 @@ if (plain.includes('radio')) {
 const stationName = removeStopWords(trimmed, [
 'miku', 'mets', 'lance', 'ecoute', 'ecouter', 'joue', 'la', 'radio', 'fm', 'webradio'
 ]) || 'FIP';
-triggerAnimation('think', 2.0);
+triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche radio : ' + stationName + '...';
 const playedRadio = await searchAndPlayRadio(stationName);
 if (playedRadio) {
-triggerAnimation('happyJump', 2.2);
+triggerAnimation('happyJump', 2.4);
 speakFrench("Je mets la radio " + playedRadio + ".");
 return;
 }
@@ -800,29 +802,30 @@ const songQuery = removeStopWords(trimmed, [
 'miku', 'joue', 'mets', 'lance', 'ecoute', 'ecouter', 'lire', 'lis', 'ouvre',
 'sur', 'youtube', 'la', 'musique', 'une', 'chanson', 'de', 'du'
 ]) || 'Hatsune Miku';
-triggerAnimation('think', 2.0);
+triggerAnimation('think', 2.2);
 statusEl.textContent = 'Recherche : ' + songQuery + '...';
 if (!forceYoutube) {
 const playedLabel = await searchAndPlayAudius(songQuery);
 if (playedLabel) {
-triggerAnimation('happyJump', 2.4);
+triggerAnimation('happyJump', 2.5);
 speakFrench("Je lance " + playedLabel + ".");
 return;
 }
 }
 const ytIds = await searchYouTubeEmbeddableIds(songQuery);
 if (ytIds.length > 0) {
-triggerAnimation('happyJump', 2.4);
+triggerAnimation('happyJump', 2.5);
 playYouTubeQueue(ytIds, 'YouTube : ' + songQuery);
 speakFrench("Je lance " + songQuery + " sur YouTube.");
 return;
 }
 const fallbackAudius = await searchAndPlayAudius(songQuery);
 if (fallbackAudius) {
-triggerAnimation('happyJump', 2.4);
+triggerAnimation('happyJump', 2.5);
 speakFrench("Je lance " + fallbackAudius + ".");
 return;
 }
+triggerAnimation('surprised', 2.0);
 speakFrench("Desolee, je n'ai trouve aucune video lisible pour " + songQuery + ".");
 }
 // =========================================================
@@ -916,7 +919,7 @@ lon: f.geometry.coordinates[0]
 return null;
 }
 async function handleWeather(rawQuery) {
-triggerAnimation('think', 2.0);
+triggerAnimation('think', 2.2);
 const plain = normalizePlain(rawQuery);
 const isAfterTomorrow = plain.includes('apres demain') || plain.includes('apres-demain');
 const isTomorrow = !isAfterTomorrow && plain.includes('demain');
@@ -925,6 +928,7 @@ const city = extractCityName(rawQuery);
 statusEl.textContent = 'Recherche meteo' + (dayOffset === 1 ? ' de demain' : (dayOffset === 2 ? " d'apres-demain" : '')) + ' pour ' + city + '...';
 const place = await findCoords(city);
 if (!place) {
+triggerAnimation('surprised', 2.0);
 speakFrench("Je n'ai pas trouve la ville " + city + ".");
 return;
 }
@@ -945,7 +949,7 @@ const tMin = Math.round(fData.daily.temperature_2m_min[dayOffset]);
 const tMax = Math.round(fData.daily.temperature_2m_max[dayOffset]);
 const ciel = weatherCodeToText(fData.daily.weather_code[dayOffset]);
 const labelJour = dayOffset === 1 ? 'Demain' : 'Apres-demain';
-triggerAnimation('nod', 2.0);
+triggerAnimation('nod', 2.2);
 speakFrench(labelJour + ' a ' + place.name + ', il est prevu ' + ciel + ' avec des temperatures allant de ' + tMin + ' a ' + tMax + ' degres.');
 return;
 }
@@ -959,7 +963,7 @@ const wData = await getJsonXHR(wUrl);
 if (wData && wData.current && typeof wData.current.temperature_2m === 'number') {
 const temp = Math.round(wData.current.temperature_2m);
 const ciel = weatherCodeToText(wData.current.weather_code);
-triggerAnimation('nod', 2.0);
+triggerAnimation('nod', 2.2);
 speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 return;
 }
@@ -1000,7 +1004,7 @@ summary = summary.slice(0, 337) + '...';
 return summary;
 }
 async function handleWikipedia(rawQuery) {
-triggerAnimation('think', 2.2);
+triggerAnimation('think', 2.4);
 const topic = extractWikiTopic(rawQuery);
 if (!topic) {
 speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
@@ -1021,6 +1025,7 @@ const hits = (searchData && searchData.query && Array.isArray(searchData.query.s
 ? searchData.query.search
 : [];
 if (!hits.length) {
+triggerAnimation('surprised', 2.0);
 speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
 return;
 }
@@ -1051,7 +1056,7 @@ if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
 speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
 return;
 }
-triggerAnimation('nod', 2.2);
+triggerAnimation('nod', 2.4);
 speakFrench(summary);
 } catch (err) {
 const msg = err && err.message ? err.message : 'erreur';
@@ -1066,14 +1071,6 @@ const chatReplies = [
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
 "Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ou ecouter ?"
 ];
-function stripPunctuation(str) {
-let out = '';
-const bad = '?!.,;:-';
-for (let i = 0; i < str.length; i++) {
-if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
-}
-return out.trim();
-}
 function extractAfterWakeWord(rawText) {
 const wakeVariants = [
 'miku', 'mikou', 'micou', 'miko', 'mickou', 'myku', 'miquou',
@@ -1112,7 +1109,7 @@ let cleaned = low
 .split('moins').join('-')
 .split(',').join('.');
 let expr = '';
-const allowed = '0123456789+/.-';
+const allowed = '0123456789+*/.-';
 for (let i = 0; i < cleaned.length; i++) {
 const ch = cleaned.charAt(i);
 if (allowed.indexOf(ch) !== -1) expr += ch;
@@ -1122,7 +1119,7 @@ let opIdx = -1;
 let opChar = '';
 for (let i = 1; i < expr.length; i++) {
 const c = expr.charAt(i);
-if (c === '+' || c === '-' || c === '' || c === '/') {
+if (c === '+' || c === '-' || c === '*' || c === '/') {
 opIdx = i;
 opChar = c;
 break;
@@ -1178,7 +1175,7 @@ const low = q.toLowerCase();
 const plain = normalizePlain(q);
 if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
 stopAllMedia();
-triggerAnimation('nod', 1.6);
+triggerAnimation('nod', 1.8);
 speakFrench("J'ai arrete la lecture.");
 return;
 }
@@ -1215,12 +1212,12 @@ speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox."
 return;
 }
 if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) {
-triggerAnimation('happyJump', 2.2);
+triggerAnimation('winkCheer', 2.4);
 speakFrench("Oh, merci beaucoup ! Vous me rendez vraiment heureuse.");
 return;
 }
 if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) {
-triggerAnimation('nod', 1.8);
+triggerAnimation('bow', 2.2);
 speakFrench("Avec grand plaisir !");
 return;
 }
@@ -1230,30 +1227,30 @@ speakFrench("Bonne nuit, faites de beaux reves ! Je veille sur vous.");
 return;
 }
 if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va') || low.includes('\u00e7a va')) {
-triggerAnimation('happyJump', 2.0);
+triggerAnimation('happyJump', 2.3);
 speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?");
 return;
 }
 if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
-triggerAnimation('wave', 2.5);
+triggerAnimation('handsOnHips', 2.6);
 speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
 return;
 }
 if (low.includes('quelle heure') || low === 'heure') {
-triggerAnimation('nod', 1.6);
+triggerAnimation('nod', 1.8);
 const now = new Date();
 speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.');
 return;
 }
 if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
-triggerAnimation('nod', 1.6);
+triggerAnimation('nod', 1.8);
 const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 speakFrench('Nous sommes le ' + dateStr + '.');
 return;
 }
 const calcReply = tryCalculate(low);
 if (calcReply) {
-triggerAnimation('think', 2.0);
+triggerAnimation('think', 2.2);
 speakFrench(calcReply);
 return;
 }
@@ -1261,7 +1258,7 @@ if (isWikiQuery(plain)) {
 handleWikipedia(q);
 return;
 }
-triggerAnimation('nod', 2.0);
+triggerAnimation('handsOnHips', 2.4);
 const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
 speakFrench(reply);
 }
@@ -1388,7 +1385,7 @@ statusEl.textContent = 'Micro coupe';
 }
 });
 // =========================================================
-// 8. SCENE 3D VRM (-10% DE TAILLE) & ANIMATIONS EXPRESSIVES
+// 8. SCENE 3D VRM & ANIMATIONS CORPORELLES / FACIALES / VEILLE
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
@@ -1449,9 +1446,9 @@ document.documentElement.requestFullscreen().catch(() => {});
 document.exitFullscreen().catch(() => {});
 }
 } else {
-const tapAnims = ['wave', 'happyJump', 'nod'];
+const tapAnims = ['wave', 'happyJump', 'winkCheer', 'handsOnHips', 'bow'];
 const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
-triggerAnimation(pick, 2.2);
+triggerAnimation(pick, 2.4);
 }
 }
 lastTap = now;
@@ -1497,11 +1494,28 @@ const loader = new GLTFLoaderCtor();
 loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
 function applyRestPose() {
 if (!humRef) return;
-if (bones.hips) bones.hips.rotation.z = 0.025;
-if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
-if (bones.chest) { bones.chest.rotation.x = 0; }
-if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
+if (bones.hips) {
+bones.hips.rotation.z = 0.025;
+bones.hips.rotation.y = 0;
+bones.hips.rotation.x = 0;
+}
+if (bones.spine) {
+bones.spine.rotation.z = -0.02;
+bones.spine.rotation.x = 0;
+bones.spine.rotation.y = 0;
+}
+if (bones.chest) {
+bones.chest.rotation.x = 0;
+bones.chest.rotation.z = 0;
+bones.chest.rotation.y = 0;
+}
+if (bones.neck) {
+bones.neck.rotation.x = 0;
+bones.neck.rotation.y = 0;
+bones.neck.rotation.z = 0;
+}
+if (bones.lShoulder) { bones.lShoulder.rotation.z = -0.06; bones.lShoulder.rotation.y = 0; }
+if (bones.rShoulder) { bones.rShoulder.rotation.z = 0.06; bones.rShoulder.rotation.y = 0; }
 if (bones.lUpperArm) {
 bones.lUpperArm.rotation.z = -1.14;
 bones.lUpperArm.rotation.x = 0.14;
@@ -1567,7 +1581,8 @@ vrm.scene.scale.setScalar(0.80);
 scene.add(vrm.scene);
 }
 currentVrm = vrm;
-triggerAnimation('wave', 2.5);
+nextIdleAnimTime = 7.0;
+triggerAnimation('wave', 2.6);
 startStandbyMic();
 }
 loader.load(
@@ -1592,6 +1607,12 @@ vrm.expressionManager.setValue(name1, value);
 vrm.blendShapeProxy.setValue(name0, value);
 }
 }
+function smoothEnvelope(p, riseRatio = 0.25, fallRatio = 0.28) {
+const rise = Math.min(1, p / riseRatio);
+const fall = Math.min(1, (1 - p) / fallRatio);
+const raw = Math.min(rise, fall);
+return raw * raw * (3 - 2 * raw);
+}
 const clock = new THREE.Clock();
 let nextBlinkTime = 2.0;
 function animate() {
@@ -1599,6 +1620,24 @@ requestAnimationFrame(animate);
 const dt = clock.getDelta();
 const t = clock.elapsedTime;
 const nowSec = performance.now() / 1000;
+// Declenchement automatique d'animations d'attente variees quand Miku est inactive
+if (currentVrm && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
+const idlePool = [
+{ name: 'idleLookAround', dur: 3.6 },
+{ name: 'idleStretch',    dur: 3.4 },
+{ name: 'idleHandsHips',  dur: 3.8 },
+{ name: 'idleSway',       dur: 3.8 },
+{ name: 'idleCurious',    dur: 3.0 },
+{ name: 'winkCheer',      dur: 2.4 }
+];
+let choice = idlePool[Math.floor(Math.random() * idlePool.length)];
+if (choice.name === lastIdlePick) {
+choice = idlePool[(idlePool.indexOf(choice) + 1) % idlePool.length];
+}
+lastIdlePick = choice.name;
+triggerAnimation(choice.name, choice.dur);
+nextIdleAnimTime = t + choice.dur + 6.5 + Math.random() * 6.5;
+}
 let animProgress = 0;
 if (currentAnim) {
 const elapsed = nowSec - animStartTime;
@@ -1616,100 +1655,248 @@ isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ?
 const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
+// Reinitialisation douce vers la posture de repos avant application de l'animation en cours
+applyRestPose();
 let baseY = Math.sin(t * 2.0) * 0.005;
+let sceneYawOffset = Math.sin(t * 0.5) * 0.05;
 let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
 let headY = Math.sin(t * 0.8) * 0.07;
 let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
-let extraJoy = 0;
-if (isMusicPlaying && !currentAnim) {
-baseY += Math.abs(Math.sin(t * 4.2)) * 0.014;
-headZ = Math.sin(t * 4.2) * 0.09;
-headX += Math.sin(t * 8.4) * 0.03;
-extraJoy = 0.45;
-}
-if (currentAnim === 'happyJump') {
-const env = Math.sin(animProgress * Math.PI);
-baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
-extraJoy = 0.65 * env;
-headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env;
-}
-if (currentAnim === 'nod') {
-const env = Math.sin(animProgress * Math.PI);
-headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env;
-extraJoy = 0.35 * env;
-}
-if (currentAnim === 'think') {
-const env = Math.sin(animProgress * Math.PI);
-headZ = 0.16 * env;
-headX = -0.06 * env;
-}
-currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
-currentVrm.scene.position.y = baseY;
+// Variables d'expressions faciales
+let exprHappy = 0.20;
+let exprSurprised = 0;
+let exprRelaxed = 0;
+let exprAngry = 0;
+let winkLeft = 0;
+let mouthSmileO = 0;
+// Respiration naturelle permanente
 if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
 if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
 if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
-if (bones.head) {
-bones.head.rotation.y = headY;
-bones.head.rotation.x = headX;
-bones.head.rotation.z = headZ;
-}
 if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
 if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
 if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
 if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-                                                     if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-          // 1. Montee douce (0 -> 25%), maintien (25% -> 72%), descente douce (72% -> 100%)
-          const p = animProgress;
-          const rise = Math.min(1, p / 0.25);
-          const fall = Math.min(1, (1 - p) / 0.28);
-          const rawEnv = Math.min(rise, fall);
-          const env = rawEnv * rawEnv * (3 - 2 * rawEnv);
-
-          // 2. Balancement gauche-droite de l'avant-bras et du poignet
-          const wavePhase = Math.max(0, p - 0.15) * Math.PI * 5.2;
-          const armSwing = Math.sin(wavePhase) * 0.24 * env;
-          const handSwing = Math.sin(wavePhase - 0.55) * 0.28 * env;
-
-          // 3. Epaule droite legerement relevee et avancee
-          if (bones.rShoulder) {
-            bones.rShoulder.rotation.z = 0.06 - 0.14 * env;
-            bones.rShoulder.rotation.y = 0.14 * env;
-          }
-
-          // 4. Bras droit : releve (Z = 0.12) et ramene vers l'avant (Y = +0.55)
-          bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.12 * env;
-          bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
-          bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.55 * env;
-
-          // 5. Avant-bras droit : pliage vertical pur (Z = -1.85)
-          bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-          bones.rLowerArm.rotation.y = 0.38 * (1 - env);
-          bones.rLowerArm.rotation.z = (-1.85 + armSwing) * env;
-
-          // 6. Poignet droit : paume de face + balancement gauche-droite
-          bones.rHand.rotation.x = -0.12 * (1 - env) - 1.35 * env;
-          bones.rHand.rotation.y = -0.25 * (1 - env) + handSwing;
-          bones.rHand.rotation.z = -0.12 * (1 - env);
-
-          // 7. Accompagnement subtil du buste et de la tete
-          if (bones.spine) bones.spine.rotation.z = -0.02 + 0.03 * env;
-          headZ += -0.08 * env + armSwing * 0.08;
-          extraJoy = 0.65 * env;
-
-          // 8. Ouverture douce des doigts
-          if (humRef) {
-            const f1 = 0.25 * (1 - env) + 0.05 * env;
-            const f2 = 0.32 * (1 - env) + 0.06 * env;
-            const f3 = 0.38 * (1 - env) + 0.08 * env;
-            const f4 = 0.45 * (1 - env) + 0.10 * env;
-            curlFinger(humRef, 'Index', f1, f1 * 1.1, f1 * 0.8);
-            curlFinger(humRef, 'Middle', f2, f2 * 1.1, f2 * 0.8);
-            curlFinger(humRef, 'Ring', f3, f3 * 1.1, f3 * 0.8);
-            curlFinger(humRef, 'Little', f4, f4 * 1.1, f4 * 0.8);
-          }
-        }
+// Mode danse douce pendant la musique
+if (isMusicPlaying && !currentAnim) {
+baseY += Math.abs(Math.sin(t * 4.2)) * 0.015;
+headZ = Math.sin(t * 4.2) * 0.10;
+headX += Math.sin(t * 8.4) * 0.03;
+exprHappy = 0.55;
+if (bones.hips) bones.hips.rotation.z = Math.sin(t * 4.2) * 0.05;
+if (bones.spine) bones.spine.rotation.z = -Math.sin(t * 4.2) * 0.04;
+if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.02 + Math.sin(t * 4.2) * 0.10;
+if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.02 + Math.sin(t * 4.2) * 0.10;
+}
+// =========================================================
+// ANIMATIONS D'ACTION & EXPRESSIONS DEDIEES
+// =========================================================
+// 1. COUCOU NATUREL FINALISE
+if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+const p = animProgress;
+const env = smoothEnvelope(p, 0.25, 0.28);
+const wavePhase = Math.max(0, p - 0.15) * Math.PI * 5.2;
+const armSwing = Math.sin(wavePhase) * 0.24 * env;
+const handSwing = Math.sin(wavePhase - 0.55) * 0.28 * env;
+if (bones.rShoulder) {
+bones.rShoulder.rotation.z = 0.06 - 0.14 * env;
+bones.rShoulder.rotation.y = 0.14 * env;
+}
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.12 * env;
+bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.55 * env;
+bones.rLowerArm.rotation.x = -0.15 * (1 - env);
+bones.rLowerArm.rotation.y = 0.38 * (1 - env);
+bones.rLowerArm.rotation.z = (-1.85 + armSwing) * env;
+bones.rHand.rotation.x = -0.12 * (1 - env) - 1.35 * env;
+bones.rHand.rotation.y = -0.25 * (1 - env) + handSwing;
+bones.rHand.rotation.z = -0.12 * (1 - env);
+if (bones.spine) bones.spine.rotation.z = -0.02 + 0.03 * env;
+headZ += -0.08 * env + armSwing * 0.08;
+exprHappy = Math.max(exprHappy, 0.72 * env);
+if (humRef) {
+const f1 = 0.25 * (1 - env) + 0.05 * env;
+const f2 = 0.32 * (1 - env) + 0.06 * env;
+const f3 = 0.38 * (1 - env) + 0.08 * env;
+const f4 = 0.45 * (1 - env) + 0.10 * env;
+curlFinger(humRef, 'Index', f1, f1 * 1.1, f1 * 0.8);
+curlFinger(humRef, 'Middle', f2, f2 * 1.1, f2 * 0.8);
+curlFinger(humRef, 'Ring', f3, f3 * 1.1, f3 * 0.8);
+curlFinger(humRef, 'Little', f4, f4 * 1.1, f4 * 0.8);
+}
+}
+// 2. SAUT DE JOIE + BRAS EN L'AIR + GRAND SOURIRE
+if (currentAnim === 'happyJump') {
+const env = smoothEnvelope(animProgress, 0.20, 0.25);
+const bounce = Math.abs(Math.sin(animProgress * Math.PI * 3));
+baseY += bounce * 0.048 * env;
+headZ = Math.sin(animProgress * Math.PI * 4) * 0.09 * env;
+headX = -0.06 * env;
+exprHappy = Math.max(exprHappy, 0.88 * env);
+mouthSmileO = 0.35 * env;
+if (bones.rUpperArm && bones.lUpperArm) {
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) - 0.35 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.42 * env;
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) + 0.35 * env;
+bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.42 * env;
+}
+if (bones.rLowerArm && bones.lLowerArm) {
+bones.rLowerArm.rotation.z = (-1.35 + Math.sin(animProgress * Math.PI * 6) * 0.18) * env;
+bones.rLowerArm.rotation.y = 0.38 * (1 - env);
+bones.lLowerArm.rotation.z = (1.35 - Math.sin(animProgress * Math.PI * 6) * 0.18) * env;
+bones.lLowerArm.rotation.y = -0.38 * (1 - env);
+}
+}
+// 3. HOCHEMENT DE TETE APPROBATEUR + SOURIRE DOUX
+if (currentAnim === 'nod') {
+const env = smoothEnvelope(animProgress, 0.20, 0.25);
+headX += Math.sin(animProgress * Math.PI * 4) * 0.15 * env;
+if (bones.chest) bones.chest.rotation.x += Math.sin(animProgress * Math.PI * 4) * 0.03 * env;
+exprHappy = Math.max(exprHappy, 0.55 * env);
+exprRelaxed = 0.35 * env;
+}
+// 4. REFLEXION (MAIN DROITE PRES DU MENTON + TETE INCLINEE + REGARD VERS LE HAUT)
+if (currentAnim === 'think') {
+const env = smoothEnvelope(animProgress, 0.24, 0.26);
+headZ = 0.17 * env;
+headX = -0.09 * env;
+headY = 0.12 * env;
+exprHappy = 0.12;
+exprAngry = 0.18 * env; // legere concentration des sourcils
+if (bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.58 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.72 * env;
+bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
+bones.rLowerArm.rotation.z = -2.05 * env;
+bones.rLowerArm.rotation.y = 0.38 * (1 - env) + 0.45 * env;
+bones.rLowerArm.rotation.x = -0.15 * (1 - env);
+bones.rHand.rotation.x = -0.12 * (1 - env) - 0.45 * env;
+bones.rHand.rotation.z = -0.12 * (1 - env) - 0.25 * env;
+}
+if (bones.lUpperArm && bones.lLowerArm) {
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.95 * env;
+bones.lLowerArm.rotation.y = -0.38 * (1 - env) - 0.75 * env;
+}
+}
+// 5. CLIN D'OEIL + SOURIRE COMPLICE
+if (currentAnim === 'winkCheer') {
+const env = smoothEnvelope(animProgress, 0.22, 0.26);
+winkLeft = env;
+exprHappy = Math.max(exprHappy, 0.75 * env);
+headZ = -0.13 * env;
+headY = 0.08 * env;
+if (bones.spine) bones.spine.rotation.z = -0.02 + 0.04 * env;
+if (bones.rUpperArm && bones.rLowerArm) {
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.32 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.45 * env;
+bones.rLowerArm.rotation.z = -1.65 * env;
+bones.rLowerArm.rotation.y = 0.38 * (1 - env);
+}
+}
+// 6. MAINS SUR LES HANCHES (POSTURE DYNAMIQUE & FIERE)
+if (currentAnim === 'handsOnHips' || currentAnim === 'idleHandsHips') {
+const env = smoothEnvelope(animProgress, 0.24, 0.26);
+exprHappy = Math.max(exprHappy, 0.52 * env);
+headZ = -0.07 * env + Math.sin(t * 2.2) * 0.03 * env;
+if (bones.hips) bones.hips.rotation.z = 0.025 + 0.05 * env;
+if (bones.spine) bones.spine.rotation.z = -0.02 - 0.04 * env;
+if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.68 * env;
+bones.lUpperArm.rotation.y = -0.15 * (1 - env) + 0.28 * env;
+bones.lLowerArm.rotation.z = 1.45 * env;
+bones.lLowerArm.rotation.y = -0.38 * (1 - env) - 0.20 * env;
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.68 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) - 0.28 * env;
+bones.rLowerArm.rotation.z = -1.45 * env;
+bones.rLowerArm.rotation.y = 0.38 * (1 - env) + 0.20 * env;
+}
+}
+// 7. REVERENCE DOUCE (SALUT RESPECTUEUX)
+if (currentAnim === 'bow') {
+const env = smoothEnvelope(animProgress, 0.28, 0.30);
+exprHappy = Math.max(exprHappy, 0.60 * env);
+exprRelaxed = 0.50 * env;
+if (bones.spine) bones.spine.rotation.x += 0.20 * env;
+if (bones.chest) bones.chest.rotation.x += 0.16 * env;
+headX = 0.18 * env;
+if (bones.lUpperArm && bones.rUpperArm) {
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 1.24 * env;
+bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.25 * env;
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 1.24 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.25 * env;
+}
+}
+// 8. SURPRISE / ETONNEMENT
+if (currentAnim === 'surprised' || currentAnim === 'idleCurious') {
+const env = smoothEnvelope(animProgress, 0.20, 0.30);
+exprSurprised = (currentAnim === 'surprised' ? 0.85 : 0.45) * env;
+exprHappy = 0.10;
+headX = -0.08 * env;
+headZ = (currentAnim === 'surprised' ? -0.10 : 0.14) * env;
+baseY += 0.012 * env;
+if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.88 * env;
+bones.lLowerArm.rotation.z = 0.85 * env;
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.88 * env;
+bones.rLowerArm.rotation.z = -0.85 * env;
+}
+}
+// =========================================================
+// ANIMATIONS D'ATTENTE ALEATOIRES (VEILLE VIVANTE)
+// =========================================================
+// A. REGARDER AUTOUR DE SOI DANS LA CAPSULE
+if (currentAnim === 'idleLookAround') {
+const env = smoothEnvelope(animProgress, 0.22, 0.22);
+const scan = Math.sin(animProgress * Math.PI * 2);
+headY = scan * 0.34 * env;
+headZ = -scan * 0.08 * env;
+sceneYawOffset += scan * 0.14 * env;
+if (bones.chest) bones.chest.rotation.y = scan * 0.10 * env;
+exprHappy = 0.35 * env;
+}
+// B. PETIT ETIREMENT DOUX DES BRAS ET DES EPAULES
+if (currentAnim === 'idleStretch') {
+const env = smoothEnvelope(animProgress, 0.28, 0.28);
+exprRelaxed = 0.75 * env;
+exprHappy = 0.42 * env;
+baseY += 0.014 * env;
+headX = -0.10 * env;
+headZ = 0.06 * env;
+if (bones.chest) bones.chest.rotation.x -= 0.08 * env;
+if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
+bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.25 * env;
+bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.30 * env;
+bones.lLowerArm.rotation.z = 0.65 * env;
+bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.25 * env;
+bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.30 * env;
+bones.rLowerArm.rotation.z = -0.65 * env;
+}
+}
+// C. BALANCEMENT DE CONTRAPPOSTO / DETENTE MUSICALE SILENCIEUSE
+if (currentAnim === 'idleSway') {
+const env = smoothEnvelope(animProgress, 0.24, 0.24);
+const sway = Math.sin(animProgress * Math.PI * 3);
+if (bones.hips) bones.hips.rotation.z = 0.025 + sway * 0.06 * env;
+if (bones.spine) bones.spine.rotation.z = -0.02 - sway * 0.05 * env;
+headZ = sway * 0.10 * env;
+exprHappy = 0.48 * env;
+exprRelaxed = 0.30 * env;
+if (bones.lUpperArm && bones.rUpperArm) {
+bones.lUpperArm.rotation.z = -1.14 + sway * 0.08 * env;
+bones.rUpperArm.rotation.z = 1.14 + sway * 0.08 * env;
+}
+}
+// Application des transformations globales et de la tete
+currentVrm.scene.rotation.y = userYaw + sceneYawOffset;
+currentVrm.scene.position.y = baseY;
+if (bones.head) {
+bones.head.rotation.y = headY;
+bones.head.rotation.x = headX;
+bones.head.rotation.z = headZ;
+}
+// Clignement des yeux & gestion du clin d'oeil
 let blinkVal = 0;
 if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
@@ -1719,7 +1906,20 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
+if (winkLeft > 0.01) {
+setVrm(currentVrm, 'blinkLeft', 'Blink_L', winkLeft);
+setVrm(currentVrm, 'blinkRight', 'Blink_R', blinkVal);
+setVrm(currentVrm, 'blink', 'Blink', 0);
+} else {
+setVrm(currentVrm, 'blinkLeft', 'Blink_L', 0);
+setVrm(currentVrm, 'blinkRight', 'Blink_R', 0);
 setVrm(currentVrm, 'blink', 'Blink', blinkVal);
+}
+// Application des expressions faciales VRM (VRM 1.0 + VRM 0.x)
+setVrm(currentVrm, 'surprised', 'Surprised', exprSurprised);
+setVrm(currentVrm, 'relaxed', 'Fun', exprRelaxed);
+setVrm(currentVrm, 'angry', 'Angry', exprAngry);
+// Synchronisation labiale quand Miku parle ou expressions de bouche
 if (isSpeaking) {
 const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
 const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
@@ -1727,12 +1927,12 @@ const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
 setVrm(currentVrm, 'aa', 'A', vA);
 setVrm(currentVrm, 'oh', 'O', vO);
 setVrm(currentVrm, 'ee', 'E', vE);
-setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
+setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, exprHappy));
 } else {
 setVrm(currentVrm, 'aa', 'A', 0);
-setVrm(currentVrm, 'oh', 'O', 0);
+setVrm(currentVrm, 'oh', 'O', Math.max(mouthSmileO, exprSurprised * 0.55));
 setVrm(currentVrm, 'ee', 'E', 0);
-setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
+setVrm(currentVrm, 'happy', 'Joy', exprHappy);
 }
 currentVrm.update(dt);
 }
@@ -1744,12 +1944,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-
-
-
-
-
 
 
 
