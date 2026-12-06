@@ -1421,12 +1421,6 @@ if (r1) r1.rotation.z = a1;
 if (r2) r2.rotation.z = a2;
 if (r3) r3.rotation.z = a3;
 }
-function curlRightFingers(hum, factor) {
-curlFingerRightOnly(hum, 'Index', 0.25 * factor, 0.30 * factor, 0.20 * factor);
-curlFingerRightOnly(hum, 'Middle', 0.32 * factor, 0.38 * factor, 0.25 * factor);
-curlFingerRightOnly(hum, 'Ring', 0.38 * factor, 0.44 * factor, 0.30 * factor);
-curlFingerRightOnly(hum, 'Little', 0.45 * factor, 0.50 * factor, 0.35 * factor);
-}
 function curlFingerRightOnly(hum, fingerName, a1, a2, a3) {
 const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
 const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
@@ -1434,6 +1428,12 @@ const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
 if (r1) r1.rotation.z = a1;
 if (r2) r2.rotation.z = a2;
 if (r3) r3.rotation.z = a3;
+}
+function curlRightFingers(hum, factor) {
+curlFingerRightOnly(hum, 'Index', 0.25 * factor, 0.30 * factor, 0.20 * factor);
+curlFingerRightOnly(hum, 'Middle', 0.32 * factor, 0.38 * factor, 0.25 * factor);
+curlFingerRightOnly(hum, 'Ring', 0.38 * factor, 0.44 * factor, 0.30 * factor);
+curlFingerRightOnly(hum, 'Little', 0.45 * factor, 0.50 * factor, 0.35 * factor);
 }
 function relaxAllFingers(hum) {
 curlFinger(hum, 'Index', 0.25, 0.30, 0.20);
@@ -1548,7 +1548,6 @@ vrm.expressionManager.setValue(name1, value);
 vrm.blendShapeProxy.setValue(name0, value);
 }
 }
-// Fonction d'amortissement doux (lever / baisser naturel)
 function smoothRaiseEnvelope(p) {
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -1623,23 +1622,18 @@ const waveOsc = Math.sin(animProgress * Math.PI * 6);
 if (bones.rShoulder) {
 bones.rShoulder.rotation.z = 0.06 - 0.18 * env;
 }
-// Elevation naturelle du bras droit sur le cote (de 1.14 rad vers -0.45 rad)
 bones.rUpperArm.rotation.z = 1.14 - 1.59 * env;
 bones.rUpperArm.rotation.x = 0.14 - 0.32 * env;
 bones.rUpperArm.rotation.y = 0.15 - 0.25 * env;
-// Flexion naturelle du coude vers le haut + balancement lateral
 bones.rLowerArm.rotation.y = 0.38 * (1 - env);
 bones.rLowerArm.rotation.x = -0.15 * (1 - env);
 bones.rLowerArm.rotation.z = (-1.35 + waveOsc * 0.26) * env;
-// Poignet souple en decalage de phase avec l'avant-bras
 const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
 bones.rHand.rotation.x = -0.12 * (1 - env);
 bones.rHand.rotation.y = -0.25 + 0.35 * env;
 bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
-// Inclinaison amicale de la tete et sourire
 headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
 extraJoy = 0.60 * env;
-// Ouverture progressive des doigts de la main droite
 if (humRef) {
 curlRightFingers(humRef, 1 - 0.85 * env);
 }
