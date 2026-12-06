@@ -376,7 +376,7 @@ if (s.normalize) {
 s = s.normalize('NFD');
 }
 let out = '';
-const punct = ?!.,;:'"()[]{};
+const punct = String.fromCharCode(63, 33, 46, 44, 59, 58, 39, 34, 40, 41, 91, 93, 123, 125);
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
