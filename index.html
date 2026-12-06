@@ -169,6 +169,8 @@
     let autoStandby = true;
     let recognition = null;
     let restartTimer = null;
+    let interimCommitTimer = null;
+    let lastTranscriptCaptured = '';
     let availableVoices = [];
     let awakeUntil = 0;
 
@@ -258,6 +260,11 @@
         clearTimeout(restartTimer);
         restartTimer = null;
       }
+      if (interimCommitTimer) {
+        clearTimeout(interimCommitTimer);
+        interimCommitTimer = null;
+      }
+      lastTranscriptCaptured = '';
       if (recognition) {
         try {
           recognition.onend = null;
@@ -295,14 +302,12 @@
       }
       if (cur.trim()) out.push(cur.trim());
       return out.length ? out : [text];
-    }
-
-    function speakFrench(text, keepAwakeAfter = false) {
-      statusEl.textContent = text;
-      isSpeaking = true;
-      setMediaVolumePercent(10);
-      stopSpeechRecognition();
-
+}
+function speakFrench(text, keepAwakeAfter = false) {
+statusEl.textContent = text;
+isSpeaking = true;
+setMediaVolumePercent(10);
+stopSpeechRecognition();
 const fallbackMs = Math.max(3000, text.length * 90);
 const stopTimer = setTimeout(() => {
 finishSpeaking(keepAwakeAfter);
@@ -1052,14 +1057,22 @@ if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
 return out.trim();
 }
 function extractAfterWakeWord(rawText) {
-const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
-const words = rawText.trim().split(' ');
+const wakeVariants = [
+'miku', 'mikou', 'micou', 'miko', 'mickou', 'myku', 'miquou',
+'mickey', 'mickeys', 'nikou', 'nicou', 'mi-cou', 'mi-kou', 'mie'
+];
+const plainFull = normalizePlain(rawText)
+.split('mi cou').join('miku')
+.split('mi kou').join('miku')
+.split('mie coup').join('miku')
+.split('mie cou').join('miku');
+const words = plainFull.split(' ');
 let found = false;
 const keptWords = [];
 for (let i = 0; i < words.length; i++) {
-const w = words[i];
-const cleanWord = stripPunctuation(w).toLowerCase();
-if (wakeVariants.indexOf(cleanWord) !== -1) {
+const w = words[i].trim();
+if (!w) continue;
+if (wakeVariants.indexOf(w) !== -1) {
 found = true;
 } else {
 keptWords.push(w);
@@ -1068,7 +1081,7 @@ keptWords.push(w);
 if (!found && Date.now() > awakeUntil) return null;
 return {
 wakeDetected: found,
-command: stripPunctuation(keptWords.join(' '))
+command: keptWords.join(' ').trim()
 };
 }
 function tryCalculate(low) {
@@ -1256,7 +1269,7 @@ processQuestion(txt, false);
 }
 });
 // =========================================================
-// 7. ECOUTE CALME DU MOT-CLE "MIKU"
+// 7. ECOUTE RAPIDE DU MOT-CLE "MIKU" (3 HYPOTHESES + DIRECT)
 // =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
@@ -1270,6 +1283,7 @@ recognition = new SR();
 recognition.lang = 'fr-FR';
 recognition.continuous = true;
 recognition.interimResults = true;
+recognition.maxAlternatives = 3;
 recognition.onstart = () => {
 isListening = true;
 statusEl.textContent = Date.now() < awakeUntil
@@ -1279,15 +1293,37 @@ statusEl.textContent = Date.now() < awakeUntil
 recognition.onresult = (e) => {
 const last = e.results.length - 1;
 const resultList = e.results[last];
-const alt = resultList ? resultList[0] : null;
-const transcript = alt ? alt.transcript : '';
-if (!transcript) return;
-const lowT = normalizePlain(transcript);
-if (lowT.includes('miku') || lowT.includes('mikou') || lowT.includes('micou') || lowT.includes('miko')) {
+if (!resultList) return;
+let bestTranscript = resultList[0] ? resultList[0].transcript : '';
+for (let a = 0; a < resultList.length; a++) {
+const cand = resultList[a].transcript || '';
+const normCand = normalizePlain(cand);
+if (
+normCand.includes('miku') || normCand.includes('mikou') ||
+normCand.includes('micou') || normCand.includes('miko') ||
+normCand.includes('mickey') || normCand.includes('mi cou')
+) {
+bestTranscript = cand;
 duckMediaVolume(10000);
+break;
 }
+}
+if (!bestTranscript) return;
+lastTranscriptCaptured = bestTranscript;
+statusEl.textContent = 'Micro : ' + bestTranscript;
+if (interimCommitTimer) clearTimeout(interimCommitTimer);
 if (resultList.isFinal) {
-processQuestion(transcript, true);
+lastTranscriptCaptured = '';
+processQuestion(bestTranscript, true);
+} else {
+interimCommitTimer = setTimeout(() => {
+if (lastTranscriptCaptured && !isSpeaking) {
+const toRun = lastTranscriptCaptured;
+lastTranscriptCaptured = '';
+try { recognition.stop(); } catch (err) {}
+processQuestion(toRun, true);
+}
+}, 1100);
 }
 };
 recognition.onerror = (ev) => {
@@ -1302,7 +1338,7 @@ statusEl.textContent = "Autorisez le micro puis activez Veille Miku";
 recognition.onend = () => {
 isListening = false;
 if (autoStandby && !isSpeaking) {
-restartTimer = setTimeout(startStandbyMic, 1500);
+restartTimer = setTimeout(startStandbyMic, 250);
 }
 };
 try {
@@ -1381,7 +1417,8 @@ if (e.touches.length === 1 && lastX !== null) {
 const dx = e.touches[0].clientX - lastX;
 if (Math.abs(dx) > 4) touchMoved = true;
 userYaw += dx * 0.012;
-lastX = e.touches[0].clientX;
+lastX = e.touches[
+0].clientX;
 }
 });
 renderer.domElement.addEventListener('touchend', () => {
