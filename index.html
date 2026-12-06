@@ -1659,7 +1659,7 @@ if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
 if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-       if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+              if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
           // 1. Montee douce (0 -> 25%), maintien (25% -> 72%), descente douce (72% -> 100%)
           const p = animProgress;
           const rise = Math.min(1, p / 0.25);
@@ -1674,16 +1674,16 @@ if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
 
           // 3. Epaule droite legerement relevee
           if (bones.rShoulder) {
-            bones.rShoulder.rotation.z = 0.06 - 0.12 * env;
+            bones.rShoulder.rotation.z = 0.06 - 0.16 * env;
           }
 
-          // 4. Bras droit : passe de +1.14 (baisse) a +0.28 (coude ecarte naturellement a ~75 degres)
-          bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.28 * env;
-          bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.28 * env; // avance legerement le coude
+          // 4. Bras droit : passe de +1.14 (baisse) a -0.18 (coude bien releve a hauteur d'epaule)
+          bones.rUpperArm.rotation.z = 1.14 * (1 - env) - 0.18 * env;
+          bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.30 * env;
           bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.05 * env;
 
-          // 5. Avant-bras droit : plie le coude vers le haut (rotation.y ~ 1.75 rad = ~100 degres)
-          bones.rLowerArm.rotation.y = 0.38 * (1 - env) + (1.75 + armSwing) * env;
+          // 5. Avant-bras droit : coude plie vers le haut (rotation.y ~ 1.55 rad)
+          bones.rLowerArm.rotation.y = 0.38 * (1 - env) + (1.55 + armSwing) * env;
           bones.rLowerArm.rotation.x = -0.15 * (1 - env);
           bones.rLowerArm.rotation.z = 0;
 
