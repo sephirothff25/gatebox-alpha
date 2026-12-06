@@ -973,96 +973,94 @@ const msg = err && err.message ? err.message : 'erreur';
 speakFrench('Erreur meteo : ' + msg);
 }
 }
-// =========================================================
-// 5. BASE DE CONNAISSANCES WIKIPEDIA (FR)
-// =========================================================
-function extractWikiTopic(rawQuery) {
-const stopWords = [
-'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
-'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
-'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
-'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
-];
-return removeStopWords(rawQuery, stopWords);
-}
-function cleanWikiExtract(rawExtract) {
-if (!rawExtract) return '';
-let noParens = '';
-let depth = 0;
-for (let i = 0; i < rawExtract.length; i++) {
-const ch = rawExtract.charAt(i);
-if (ch === '(') { depth++; continue; }
-if (ch === ')') { if (depth > 0) depth--; continue; }
-if (depth === 0) noParens += ch;
-}
-const txt = noParens.split('  ').join(' ').trim();
-const sentences = splitSentencesSimple(txt);
-let summary = sentences.slice(0, 2).join(' ').trim();
-if (summary.length > 340) {
-summary = summary.slice(0, 337) + '...';
-}
-return summary;
-}
-async function handleWikipedia(rawQuery) {
-triggerAnimation('think', 2.4);
-const topic = extractWikiTopic(rawQuery);
-if (!topic) {
-speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
-return;
-}
-statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
-try {
-const searchUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
-action: 'query',
-list: 'search',
-srsearch: topic,
-srlimit: 1,
-format: 'json',
-origin: ''
-});
-const searchData = await getJsonXHR(searchUrl);
-const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
-? searchData.query.search
-: [];
-if (!hits.length) {
-triggerAnimation('surprised', 2.0);
-speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
-return;
-}
-const bestTitle = hits[0].title;
-const extractUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
-action: 'query',
-prop: 'extracts',
-exintro: 1,
-explaintext: 1,
-redirects: 1,
-titles: bestTitle,
-format: 'json',
-origin: ''
-});
-const extractData = await getJsonXHR(extractUrl);
-const pages = (extractData && extractData.query && extractData.query.pages)
-? extractData.query.pages
-: {};
-let rawText = '';
-for (const pageId in pages) {
-if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
-rawText = pages[pageId].extract;
-break;
-}
-}
-const summary = cleanWikiExtract(rawText);
-if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
-speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
-return;
-}
-triggerAnimation('nod', 2.4);
-speakFrench(summary);
-} catch (err) {
-const msg = err && err.message ? err.message : 'erreur';
-speakFrench('Erreur Wikipedia : ' + msg);
-}
-}
+    // =========================================================
+    // 5. BASE DE CONNAISSANCES WIKIPEDIA (FR) - API REST + FALLBACK
+    // =========================================================
+    function extractWikiTopic(rawQuery) {
+      const stopWords = [
+        'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
+        'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
+        'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
+        'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
+      ];
+      return removeStopWords(rawQuery, stopWords);
+    }
+
+    function cleanWikiExtract(rawExtract) {
+      if (!rawExtract) return '';
+      let noParens = '';
+      let depth = 0;
+      for (let i = 0; i < rawExtract.length; i++) {
+        const ch = rawExtract.charAt(i);
+        if (ch === '(') { depth++; continue; }
+        if (ch === ')') { if (depth > 0) depth--; continue; }
+        if (depth === 0) noParens += ch;
+      }
+      const txt = noParens.split('  ').join(' ').trim();
+      const sentences = splitSentencesSimple(txt);
+      let summary = sentences.slice(0, 2).join(' ').trim();
+      if (summary.length > 340) {
+        summary = summary.slice(0, 337) + '...';
+      }
+      return summary;
+    }
+
+    async function handleWikipedia(rawQuery) {
+      triggerAnimation('think', 2.4);
+      const topic = extractWikiTopic(rawQuery);
+      if (!topic) {
+        speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
+        return;
+      }
+      statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
+
+      try {
+        // 1. Recherche du titre exact via OpenSearch (compatible CORS GitHub Pages)
+        const openUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
+          action: 'opensearch',
+          search: topic,
+          limit: 1,
+          namespace: 0,
+          format: 'json',
+          origin: '*'
+        });
+        const openRes = await fetch(openUrl);
+        const openData = await openRes.json();
+        const bestTitle = (Array.isArray(openData) && Array.isArray(openData[1]) && openData[1][0])
+          ? openData[1][0]
+          : topic;
+
+        // 2. Recuperation du resume via l'API REST officielle de Wikipedia
+        const encodedTitle = encodeURIComponent(bestTitle.split(' ').join('_'));
+        const restUrl = 'https://wikipedia.org' + encodedTitle;
+        const restRes = await fetch(restUrl);
+
+        if (!restRes.ok) {
+          triggerAnimation('surprised', 2.0);
+          speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
+          return;
+        }
+
+        const pageData = await restRes.json();
+        if (pageData.type === 'disambiguation') {
+          speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
+          return;
+        }
+
+        const summary = cleanWikiExtract(pageData.extract || '');
+        if (!summary) {
+          triggerAnimation('surprised', 2.0);
+          speakFrench("Je n'ai pas trouve de resume exploitable pour " + bestTitle + ".");
+          return;
+        }
+
+        triggerAnimation('nod', 2.4);
+        speakFrench(summary);
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'erreur';
+        speakFrench('Erreur Wikipedia : ' + msg);
+      }
+    }
 // =========================================================
 // 6. MOT-CLE "MIKU" & DIALOGUE LOCAL (SANS EVAL)
 // =========================================================
