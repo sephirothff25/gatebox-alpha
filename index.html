@@ -9,65 +9,93 @@
   <title>Gatebox VRM - Miku</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; background: #000000; color: #7ee8ff; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-    #nightClock {
-      position: fixed;
-      inset: 0;
-      z-index: 5;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding-top: 8vh;
+    html, body {
+      width: 100%; height: 100%;
+      background: #000000;
+      color: #7ee8ff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #stage {
+      position: fixed; inset: 0;
       transform: scaleY(-1);
       transform-origin: center;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.8s ease;
     }
-    body.night-mode #nightClock { opacity: 1; }
-    #clockTime {
-      font-size: clamp(64px, 16vw, 138px);
-      font-weight: 200;
-      letter-spacing: 6px;
-      color: rgba(0, 217, 255, 0.34);
-      text-shadow: 0 0 24px rgba(0, 180, 255, 0.35);
-      line-height: 1;
-    }
-    #clockDate {
-      margin-top: 10px;
-      font-size: clamp(14px, 3vw, 22px);
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      color: rgba(126, 232, 255, 0.32);
-    }
-    #stage { position: fixed; inset: 0; z-index: 10; transform: scaleY(-1); transform-origin: center; }
     canvas { display: block; width: 100%; height: 100%; }
-    #hud { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 50; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(0, 18, 36, 0.88); border: 1px solid #00d9ff; border-radius: 10px; padding: 8px; transition: opacity 0.3s; }
-    input, button, select { background: #002b49; color: #ffffff; border: 1px solid #00d9ff; border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
+
+    #hud {
+      position: fixed; top: 8px; left: 8px; right: 8px;
+      z-index: 50;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      background: rgba(0, 18, 36, 0.88);
+      border: 1px solid #00d9ff;
+      border-radius: 10px; padding: 8px;
+      transition: opacity 0.3s;
+    }
+    input, button, select {
+      background: #002b49; color: #ffffff;
+      border: 1px solid #00d9ff;
+      border-radius: 6px; padding: 6px 8px; font-size: 12px;
+      font-weight: bold; cursor: pointer;
+    }
     button.active { background: #00d9ff; color: #000000; }
-    #mediaBar { position: fixed; top: 58px; left: 8px; z-index: 48; display: none; flex-direction: column; align-items: center; gap: 4px; background: rgba(0, 22, 42, 0.92); border: 1px solid #00d9ff; border-radius: 10px; padding: 6px; width: 214px; }
+
+    #mediaBar {
+      position: fixed; top: 58px; left: 8px;
+      z-index: 48;
+      display: none; flex-direction: column; align-items: center; gap: 4px;
+      background: rgba(0, 22, 42, 0.92);
+      border: 1px solid #00d9ff;
+      border-radius: 10px; padding: 6px;
+      width: 214px;
+    }
     #mediaBar.show { display: flex; }
-    #ytBox { width: 200px; height: 200px; border-radius: 6px; overflow: hidden; border: 1px solid #00d9ff; background: #000000; display: none; }
+    #ytBox {
+      width: 200px; height: 200px;
+      border-radius: 6px; overflow: hidden;
+      border: 1px solid #00d9ff;
+      background: #000000;
+      display: none;
+    }
     #ytBox.show { display: block; }
-    #mediaControls { display: flex; align-items: center; gap: 4px; width: 100%; }
-    #mediaControls button { padding: 4px 6px; font-size: 11px; }
-    #mediaLabel { font-size: 11px; color: #b8ecff; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #status { position: fixed; bottom: 14px; left: 10px; right: 10px; z-index: 50; text-align: center; font-size: 13px; background: rgba(0, 18, 36, 0.88); border: 1px solid #00d9ff; border-radius: 20px; padding: 8px; transition: opacity 0.3s; }
-    body.fullscreen-clean #hud, body.fullscreen-clean #status { opacity: 0; pointer-events: none; }
+    #mediaControls {
+      display: flex; align-items: center; gap: 4px; width: 100%;
+    }
+    #mediaControls button {
+      padding: 4px 6px; font-size: 11px;
+    }
+    #mediaLabel {
+      font-size: 11px; color: #b8ecff;
+      flex: 1; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    #status {
+      position: fixed; bottom: 14px; left: 10px; right: 10px;
+      z-index: 50; text-align: center; font-size: 13px;
+      background: rgba(0, 18, 36, 0.88);
+      border: 1px solid #00d9ff;
+      border-radius: 20px; padding: 8px;
+      transition: opacity 0.3s;
+    }
+    body.fullscreen-clean #hud,
+    body.fullscreen-clean #status {
+      opacity: 0;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
   <div id="hud">
-    <select id="voiceSelect" style="max-width:105px; font-weight:normal"></select>
+    <select id="voiceSelect" style="max-width:110px; font-weight:normal"></select>
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
-    <button id="btnNight" type="button">Nuit</button>
     <button id="btnYtKey" type="button" title="Optionnel : cle API YouTube Data v3">Cle YT</button>
-    <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:90px; font-weight:normal" />
+    <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:95px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
   </div>
+
   <div id="mediaBar">
     <div id="ytBox"><div id="ytPlayer"></div></div>
     <div id="mediaControls">
@@ -77,19 +105,20 @@
       <button id="btnMediaStop" type="button">Stop</button>
     </div>
   </div>
+
   <audio id="audioPlayer" preload="none"></audio>
-  <div id="nightClock">
-    <div id="clockTime">00:00</div>
-    <div id="clockDate">dimanche 6 decembre</div>
-  </div>
+
   <div id="stage"></div>
   <div id="status">Initialisation de Miku...</div>
+
   <script>
     const statusEl = document.getElementById('status');
     window.addEventListener('error', (e) => {
       if (e.target && e.target.tagName === 'SCRIPT') {
         const src = e.target.getAttribute('src') || '';
-        if (src.indexOf('http') === -1) statusEl.textContent = 'Fichier introuvable : ' + src;
+        if (src.indexOf('http') === -1) {
+          statusEl.textContent = 'Fichier introuvable : ' + src;
+        }
         return;
       }
       if (e.message) {
@@ -98,18 +127,18 @@
       }
     }, true);
   </script>
+
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
   <script src="three-vrm.min.js"></script>
+
   <script>
     const stage = document.getElementById('stage');
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
-    const btnNight = document.getElementById('btnNight');
-    const clockTimeEl = document.getElementById('clockTime');
-    const clockDateEl = document.getElementById('clockDate');
     const btnYtKey = document.getElementById('btnYtKey');
+
     const mediaBar = document.getElementById('mediaBar');
     const ytBox = document.getElementById('ytBox');
     const mediaLabel = document.getElementById('mediaLabel');
@@ -120,6 +149,7 @@
 
     let ytApiKey = localStorage.getItem('miku_yt_api_key') || '';
     if (ytApiKey) btnYtKey.classList.add('active');
+
     btnYtKey.addEventListener('click', () => {
       const val = prompt('Collez votre cle API YouTube Data v3 (optionnel, vide pour effacer) :', ytApiKey);
       if (val !== null) {
@@ -130,71 +160,37 @@
       }
     });
 
-    let isSpeaking = false, isListening = false, isMusicPlaying = false, activeMediaType = '', isDucked = false;
-    let duckRestoreTimer = null, autoStandby = true, recognition = null, restartTimer = null;
-    let availableVoices = new Array();
-    let awakeUntil = 0, currentAnim = null, animStartTime = 0, animDuration = 0;
-    let isNightMode = false, manualDayOverride = false, idleTimer = null;
+    let isSpeaking = false;
+    let isListening = false;
+    let isMusicPlaying = false;
+    let activeMediaType = '';
+    let isDucked = false;
+    let duckRestoreTimer = null;
+    let autoStandby = true;
+    let recognition = null;
+    let restartTimer = null;
+    let availableVoices = [];
+    let awakeUntil = 0;
 
-    function updateNightClockDisplay() {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      clockTimeEl.textContent = hh + ':' + mm;
-      clockDateEl.textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (!manualDayOverride && !isNightMode && (now.getHours() >= 23 || now.getHours() < 7)) {
-        setNightMode(true, true);
-      }
-    }
-    updateNightClockDisplay();
-    setInterval(updateNightClockDisplay, 15000);
-
-    function setNightMode(enabled, silent = false) {
-      isNightMode = enabled;
-      document.body.classList.toggle('night-mode', enabled);
-      btnNight.classList.toggle('active', enabled);
-      if (typeof ambientLight !== 'undefined' && typeof dirLight !== 'undefined') {
-        ambientLight.intensity = enabled ? 0.55 : 1.4;
-        dirLight.intensity = enabled ? 0.45 : 1.2;
-      }
-      if (enabled) {
-        currentAnim = null;
-        if (typeof applyRestPose === 'function') applyRestPose();
-        if (!silent) statusEl.textContent = 'Mode nuit active (dites Miku pour la reveiller)';
-      } else {
-        manualDayOverride = true;
-        resetIdleTimer();
-        if (!silent) statusEl.textContent = 'Mode jour active';
-      }
-    }
-
-    btnNight.addEventListener('click', () => {
-      setNightMode(!isNightMode, false);
-    });
-
-    function resetIdleTimer() {
-      if (idleTimer) clearTimeout(idleTimer);
-      const nextDelay = 12000 + Math.random() * 10000;
-      idleTimer = setTimeout(() => {
-        if (!isNightMode && !currentAnim && !isSpeaking && !isMusicPlaying && Date.now() > awakeUntil) {
-          const idles = new Array('lookAround', 'stretch', 'sigh', 'nod');
-          const choice = idles.at(Math.floor(Math.random() * idles.length));
-          triggerAnimation(choice, choice === 'stretch' ? 3.4 : 3.0);
-        }
-        resetIdleTimer();
-      }, nextDelay);
-    }
+    let currentAnim = null;
+    let animStartTime = 0;
+    let animDuration = 0;
 
     function triggerAnimation(name, durationSec = 2.4) {
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec;
-      resetIdleTimer();
     }
 
+    // =========================================================
+    // GESTION DU VOLUME (ATTENUATION A 10% SUR MOT-CLE "MIKU")
+    // =========================================================
     function setMediaVolumePercent(pct) {
       const clamped = Math.max(0, Math.min(100, pct));
-      try { audioPlayer.volume = clamped / 100; } catch (e) {}
+      try {
+        audioPlayer.volume = clamped / 100;
+      } catch (e) {}
+
       if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
         try { ytPlayer.setVolume(clamped); } catch (e) {}
       }
@@ -205,123 +201,182 @@
       setMediaVolumePercent(10);
       if (duckRestoreTimer) clearTimeout(duckRestoreTimer);
       duckRestoreTimer = setTimeout(() => {
-        if (!isSpeaking && Date.now() >= awakeUntil) restoreMediaVolume();
+        if (!isSpeaking && Date.now() >= awakeUntil) {
+          restoreMediaVolume();
+        }
       }, durationMs);
     }
 
     function restoreMediaVolume() {
       isDucked = false;
-      if (duckRestoreTimer) { clearTimeout(duckRestoreTimer); duckRestoreTimer = null; }
+      if (duckRestoreTimer) {
+        clearTimeout(duckRestoreTimer);
+        duckRestoreTimer = null;
+      }
       setMediaVolumePercent(100);
     }
 
+    // =========================================================
+    // 1. SYNTHESE VOCALE AIGUE & CRISTALLINE
+    // =========================================================
     function loadVoices() {
-if (!('speechSynthesis' in window)) return;
-const all = window.speechSynthesis.getVoices() || new Array();
-const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
-availableVoices = fr.length ? fr : all;
-const prev = voiceSelect.value;
-voiceSelect.innerHTML = '';
-if (!availableVoices.length) {
-const opt = document.createElement('option');
-opt.value = '-1'; opt.textContent = 'Voix Miku';
-voiceSelect.appendChild(opt);
+      if (!('speechSynthesis' in window)) return;
+      const all = window.speechSynthesis.getVoices() || [];
+      const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
+      availableVoices = fr.length ? fr : all;
+
+      const prev = voiceSelect.value;
+      voiceSelect.innerHTML = '';
+      if (!availableVoices.length) {
+        const opt = document.createElement('option');
+        opt.value = '-1';
+        opt.textContent = 'Voix Miku';
+        voiceSelect.appendChild(opt);
+        return;
+      }
+      availableVoices.forEach((v, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
+        voiceSelect.appendChild(opt);
+      });
+      if (prev && availableVoices[prev]) {
+        voiceSelect.value = prev;
+      } else {
+        const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
+        if (gIdx >= 0) voiceSelect.value = gIdx;
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function stopSpeechRecognition() {
+      if (restartTimer) {
+        clearTimeout(restartTimer);
+        restartTimer = null;
+      }
+      if (recognition) {
+        try {
+          recognition.onend = null;
+          recognition.onerror = null;
+          recognition.abort();
+        } catch (e) {}
+        recognition = null;
+      }
+      isListening = false;
+    }
+
+    function finishSpeaking(keepAwakeAfter) {
+      isSpeaking = false;
+      if (!keepAwakeAfter) {
+        awakeUntil = 0;
+        restoreMediaVolume();
+      } else {
+        duckMediaVolume(10000);
+      }
+      if (autoStandby && activeMediaType !== 'youtube') {
+        startStandbyMic();
+      }
+    }
+
+    function splitSentencesSimple(text) {
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charAt(i);
+        cur += ch;
+        if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out.length ? out : [text];
+    }
+
+    function speakFrench(text, keepAwakeAfter = false) {
+      statusEl.textContent = text;
+      isSpeaking = true;
+      setMediaVolumePercent(10);
+      stopSpeechRecognition();
+
+const fallbackMs = Math.max(3000, text.length * 90);
+const stopTimer = setTimeout(() => {
+finishSpeaking(keepAwakeAfter);
+}, fallbackMs);
+if (!('speechSynthesis' in window)) {
+statusEl.textContent = 'Synthese vocale non supportee';
 return;
 }
-availableVoices.forEach((v, idx) => {
-const opt = document.createElement('option');
-opt.value = idx;
-opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
-voiceSelect.appendChild(opt);
-});
-if (prev && availableVoices.at(prev)) voiceSelect.value = prev;
-else {
-const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
-if (gIdx >= 0) voiceSelect.value = gIdx;
-}
-}
-if ('speechSynthesis' in window) {
-loadVoices();
-window.speechSynthesis.onvoiceschanged = loadVoices;
-}
-function stopSpeechRecognition() {
-if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
-if (recognition) {
-try { recognition.onend = null; recognition.onerror = null; recognition.abort(); } catch (e) {}
-recognition = null;
-}
-isListening = false;
-}
-function finishSpeaking(keepAwakeAfter) {
-isSpeaking = false;
-if (!keepAwakeAfter) { awakeUntil = 0; restoreMediaVolume(); }
-else duckMediaVolume(10000);
-resetIdleTimer();
-if (autoStandby && activeMediaType !== 'youtube') startStandbyMic();
-}
-function splitSentencesSimple(text) {
-const out = new Array();
-let cur = '';
-for (let i = 0; i < text.length; i++) {
-const ch = text.charAt(i);
-cur += ch;
-if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
-if (cur.trim()) out.push(cur.trim());
-cur = '';
-}
-}
-if (cur.trim()) out.push(cur.trim());
-return out.length ? out : new Array(text);
-}
-function speakFrench(text, keepAwakeAfter = false) {
-statusEl.textContent = text;
-isSpeaking = true;
-setMediaVolumePercent(10);
-stopSpeechRecognition();
-const fallbackMs = Math.max(3000, text.length * 90);
-const stopTimer = setTimeout(() => finishSpeaking(keepAwakeAfter), fallbackMs);
-if (!('speechSynthesis' in window)) { statusEl.textContent = 'Synthese vocale non supportee'; return; }
 try {
 window.speechSynthesis.cancel();
 if (window.speechSynthesis.paused) window.speechSynthesis.resume();
 const segments = splitSentencesSimple(text);
 const idx = parseInt(voiceSelect.value, 10);
-const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
+const chosenVoice = (idx >= 0 && availableVoices[idx]) ? availableVoices[idx] : null;
 let currentIdx = 0;
 function speakNextSegment() {
-if (currentIdx >= segments.length) { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); return; }
-const clean = segments.at(currentIdx++);
+if (currentIdx >= segments.length) {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+return;
+}
+const clean = segments[currentIdx++];
 if (!clean) { speakNextSegment(); return; }
 const u = new SpeechSynthesisUtterance(clean);
-u.lang = 'fr-FR'; u.rate = 1.02; u.pitch = 1.38; u.volume = 1.0;
+u.lang = 'fr-FR';
+u.rate = 1.02;
+u.pitch = 1.38;
+u.volume = 1.0;
 if (chosenVoice) u.voice = chosenVoice;
 u.onstart = () => { isSpeaking = true; };
 u.onend = () => {
 const lastChar = clean.slice(-1);
-const pauseMs = (lastChar === '.' || lastChar === '!' || lastChar === '?') ? 300 : 140;
-if (currentIdx < segments.length) setTimeout(speakNextSegment, pauseMs);
-else { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); }
+const isEndSentence = (lastChar === '.' || lastChar === '!' || lastChar === '?');
+const pauseMs = isEndSentence ? 300 : 140;
+if (currentIdx < segments.length) {
+setTimeout(speakNextSegment, pauseMs);
+} else {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+}
 };
-u.onerror = () => { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); };
+u.onerror = () => {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
+};
 window.speechSynthesis.speak(u);
 }
 speakNextSegment();
-} catch (e) { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); }
+} catch (e) {
+clearTimeout(stopTimer);
+finishSpeaking(keepAwakeAfter);
 }
+}
+// =========================================================
+// 2. OUTILS RESEAU & TEXTE (SANS REGEX COMPLEXES)
+// =========================================================
 function buildApiUrl(hostParts, path, paramsObj) {
 const host = hostParts.join('.');
-const base = new Array('https:/', host, path).join('/');
+const base = ['https:/', host, path].join('/');
 const usp = new URLSearchParams();
 for (const k in paramsObj) {
-if (Object.prototype.hasOwnProperty.call(paramsObj, k)) usp.set(k, String(paramsObj[k]));
+if (Object.prototype.hasOwnProperty.call(paramsObj, k)) {
+usp.set(k, String(paramsObj[k]));
+}
 }
 return base + String.fromCharCode(63) + usp.toString();
 }
 function normalizePlain(str) {
 let s = str.toLowerCase();
-if (s.normalize) s = s.normalize('NFD');
+if (s.normalize) {
+s = s.normalize('NFD');
+}
 let out = '';
-const punct = ?!.,;:'"(){};
+const punct = '?!.,;:\'"()[]{}';
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -332,10 +387,12 @@ return out.trim();
 }
 function removeStopWords(rawText, stopList) {
 const words = normalizePlain(rawText).split(' ');
-const kept = new Array();
+const kept = [];
 for (let i = 0; i < words.length; i++) {
-const w = words.at(i).trim();
-if (w && stopList.indexOf(w) === -1) kept.push(w);
+const w = words[i].trim();
+if (w && stopList.indexOf(w) === -1) {
+kept.push(w);
+}
 }
 return kept.join(' ').trim();
 }
@@ -346,37 +403,71 @@ xhr.open('GET', url, true);
 xhr.timeout = 8000;
 xhr.onload = function() {
 if (xhr.status >= 200 && xhr.status < 300) {
-try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(new Error('JSON invalide')); }
-} else reject(new Error('HTTP ' + xhr.status));
+try {
+resolve(JSON.parse(xhr.responseText));
+} catch (e) {
+reject(new Error('JSON invalide'));
+}
+} else {
+reject(new Error('HTTP ' + xhr.status));
+}
 };
 xhr.onerror = function() { reject(new Error('Reseau XHR')); };
 xhr.ontimeout = function() { reject(new Error('Timeout XHR')); };
 xhr.send();
 });
 }
-let ytPlayer = null, ytPlaylistIds = new Array(), ytPlaylistIdx = 0, pendingYtAction = null;
+// =========================================================
+// 3. LECTEUR YOUTUBE INTEGRE (200x200 MIN) + RECHERCHE
+// =========================================================
+let ytPlayer = null;
+let ytPlaylistIds = [];
+let ytPlaylistIdx = 0;
+let pendingYtAction = null;
 function loadYouTubeApi() {
 if (document.getElementById('ytApiScript')) return;
 const tag = document.createElement('script');
 tag.id = 'ytApiScript';
-tag.src = new Array('https:/', 'youtube.com', 'iframe_api').join('/');
+tag.src = ['https:/', 'youtube.com', 'iframe_api'].join('/');
 document.head.appendChild(tag);
 }
 window.onYouTubeIframeAPIReady = function() {
 ytPlayer = new YT.Player('ytPlayer', {
-height: '200', width: '200',
-playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1 },
+height: '200',
+width: '200',
+playerVars: {
+autoplay: 1,
+controls: 1,
+rel: 0,
+playsinline: 1
+},
 events: {
-onReady: function() { if (pendingYtAction) { const fn = pendingYtAction; pendingYtAction = null; fn(); } },
+onReady: function() {
+if (pendingYtAction) {
+const fn = pendingYtAction;
+pendingYtAction = null;
+fn();
+}
+},
 onStateChange: function(ev) {
 if (ev.data === YT.PlayerState.PLAYING) {
-stopSpeechRecognition(); isMusicPlaying = true; btnMediaPause.textContent = 'Pause';
+stopSpeechRecognition();
+isMusicPlaying = true;
+btnMediaPause.textContent = 'Pause';
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
-try { const vData = ytPlayer.getVideoData(); if (vData && vData.title) mediaLabel.textContent = vData.title; } catch (e) {}
+try {
+const vData = ytPlayer.getVideoData();
+if (vData && vData.title) {
+mediaLabel.textContent = vData.title;
+}
+} catch (e) {}
 } else if (ev.data === YT.PlayerState.PAUSED) {
-isMusicPlaying = false; btnMediaPause.textContent = 'Lire';
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
 if (autoStandby && !isSpeaking) startStandbyMic();
-} else if (ev.data === YT.PlayerState.ENDED) playNextYtInQueue();
+} else if (ev.data === YT.PlayerState.ENDED) {
+playNextYtInQueue();
+}
 },
 onError: function() {
 if (ytPlaylistIds.length > 1 && ytPlaylistIdx + 1 < ytPlaylistIds.length) {
@@ -394,72 +485,104 @@ if (autoStandby && !isSpeaking) startStandbyMic();
 function playNextYtInQueue() {
 if (ytPlaylistIdx + 1 < ytPlaylistIds.length) {
 ytPlaylistIdx++;
-const nextId = ytPlaylistIds.at(ytPlaylistIdx);
-if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') { stopSpeechRecognition(); ytPlayer.loadVideoById(nextId); }
+const nextId = ytPlaylistIds[ytPlaylistIdx];
+if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+stopSpeechRecognition();
+ytPlayer.loadVideoById(nextId);
+}
 } else {
-isMusicPlaying = false; btnMediaPause.textContent = 'Lire';
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
 if (autoStandby && !isSpeaking) startStandbyMic();
 }
 }
 function isValidYtId(s) {
 if (!s || s.length !== 11) return false;
 const ok = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-';
-for (let i = 0; i < 11; i++) { if (ok.indexOf(s.charAt(i)) === -1) return false; }
+for (let i = 0; i < 11; i++) {
+if (ok.indexOf(s.charAt(i)) === -1) return false;
+}
 return true;
 }
 function extractYouTubeId(text) {
 const trimmed = text.trim();
 if (isValidYtId(trimmed)) return trimmed;
-const markers = new Array('v=', 'youtu.be/', 'embed/', 'shorts/');
+const markers = ['v=', 'youtu.be/', 'embed/', 'shorts/'];
 for (let i = 0; i < markers.length; i++) {
-const m = markers.at(i);
-const idx = trimmed.indexOf(m);
+const idx = trimmed.indexOf(markers[i]);
 if (idx !== -1) {
-const cand = trimmed.slice(idx + m.length, idx + m.length + 11);
+const cand = trimmed.slice(idx + markers[i].length, idx + markers[i].length + 11);
 if (isValidYtId(cand)) return cand;
 }
 }
 return null;
 }
 async function searchYouTubeEmbeddableIds(query) {
-const foundIds = new Array();
+const foundIds = [];
 if (ytApiKey) {
 try {
-const data = await getJsonXHR(buildApiUrl(new Array('www', 'googleapis', 'com'), 'youtube/v3/search', {
-part: 'snippet', q: query, type: 'video', videoEmbeddable: 'true', maxResults: 10, key: ytApiKey
-}));
+const apiUrl = buildApiUrl(['www', 'googleapis', 'com'], 'youtube/v3/search', {
+part: 'snippet',
+q: query,
+type: 'video',
+videoEmbeddable: 'true',
+maxResults: 10,
+key: ytApiKey
+});
+const data = await getJsonXHR(apiUrl);
 if (data && Array.isArray(data.items)) {
 for (let i = 0; i < data.items.length; i++) {
-const id = data.items.at(i) && data.items.at(i).id && data.items.at(i).id.videoId;
+const id = data.items[i] && data.items[i].id && data.items[i].id.videoId;
 if (isValidYtId(id) && foundIds.indexOf(id) === -1) foundIds.push(id);
 }
 }
 if (foundIds.length) return foundIds;
 } catch (e) {}
 }
-const pipedHosts = new Array(
-new Array('pipedapi', 'kavin', 'rocks'), new Array('pipedapi', 'adminforge', 'de'),
-new Array('api', 'piped', 'private', 'coffee'), new Array('pipedapi', 'smnz', 'de')
-);
+const pipedHosts = [
+['pipedapi', 'kavin', 'rocks'],
+['pipedapi', 'adminforge', 'de'],
+['api', 'piped', 'private', 'coffee'],
+['pipedapi', 'smnz', 'de']
+];
 for (let h = 0; h < pipedHosts.length; h++) {
 try {
-const res = await getJsonXHR(buildApiUrl(pipedHosts.at(h), 'search', { q: query, filter: 'videos' }));
-const items = (res && Array.isArray(res.items)) ? res.items : new Array();
+const url = buildApiUrl(pipedHosts[h], 'search', {
+q: query,
+filter: 'videos'
+});
+const res = await getJsonXHR(url);
+const items = (res && Array.isArray(res.items)) ? res.items : [];
 for (let i = 0; i < items.length; i++) {
-const id = extractYouTubeId(items.at(i) && items.at(i).url ? items.at(i).url : '');
-if (isValidYtId(id) && foundIds.indexOf(id) === -1) { foundIds.push(id); if (foundIds.length >= 10) break; }
+const itemUrl = items[i] && items[i].url ? items[i].url : '';
+const id = extractYouTubeId(itemUrl);
+if (isValidYtId(id) && foundIds.indexOf(id) === -1) {
+foundIds.push(id);
+if (foundIds.length >= 10) break;
+}
 }
 if (foundIds.length) return foundIds;
 } catch (e) {}
 }
-const invHosts = new Array(new Array('inv', 'nadeko', 'net'), new Array('invidious', 'nerdvpn', 'de'), new Array('yewtu', 'be'));
+const invHosts = [
+['inv', 'nadeko', 'net'],
+['invidious', 'nerdvpn', 'de'],
+['yewtu', 'be']
+];
 for (let h = 0; h < invHosts.length; h++) {
 try {
-const items = await getJsonXHR(buildApiUrl(invHosts.at(h), 'api/v1/search', { q: query, type: 'video' }));
+const url = buildApiUrl(invHosts[h], 'api/v1/search', {
+q: query,
+type: 'video'
+});
+const items = await getJsonXHR(url);
 if (Array.isArray(items)) {
 for (let i = 0; i < items.length; i++) {
-const id = items.at(i) && items.at(i).videoId;
-if (isValidYtId(id) && foundIds.indexOf(id) === -1) { foundIds.push(id); if (foundIds.length >= 10) break; }
+const id = items[i] && items[i].videoId;
+if (isValidYtId(id) && foundIds.indexOf(id) === -1) {
+foundIds.push(id);
+if (foundIds.length >= 10) break;
+}
 }
 }
 if (foundIds.length) return foundIds;
@@ -468,60 +591,121 @@ if (foundIds.length) return foundIds;
 return foundIds;
 }
 function stopAllMedia() {
-try { audioPlayer.pause(); audioPlayer.removeAttribute('src'); audioPlayer.load(); } catch (e) {}
-if (ytPlayer && typeof ytPlayer.stopVideo === 'function') { try { ytPlayer.stopVideo(); } catch (e) {} }
-ytPlaylistIds = new Array(); ytPlaylistIdx = 0;
-ytBox.classList.remove('show'); btnMediaNext.style.display = 'none';
-activeMediaType = ''; isMusicPlaying = false; mediaBar.classList.remove('show');
+try {
+audioPlayer.pause();
+audioPlayer.removeAttribute('src');
+audioPlayer.load();
+} catch (e) {}
+if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+try { ytPlayer.stopVideo(); } catch (e) {}
+}
+ytPlaylistIds = [];
+ytPlaylistIdx = 0;
+ytBox.classList.remove('show');
+btnMediaNext.style.display = 'none';
+activeMediaType = '';
+isMusicPlaying = false;
+mediaBar.classList.remove('show');
 if (autoStandby && !isSpeaking) startStandbyMic();
 }
 function pauseAllMedia() {
-if (activeMediaType === 'audio') audioPlayer.pause();
-else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { try { ytPlayer.pauseVideo(); } catch (e) {} }
-isMusicPlaying = false; btnMediaPause.textContent = 'Lire';
+if (activeMediaType === 'audio') {
+audioPlayer.pause();
+} else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+try { ytPlayer.pauseVideo(); } catch (e) {}
+}
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
 if (autoStandby && !isSpeaking) startStandbyMic();
 }
 function resumeAllMedia() {
-if (activeMediaType === 'audio') audioPlayer.play().catch(() => {});
-else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.playVideo === 'function') { stopSpeechRecognition(); try { ytPlayer.playVideo(); } catch (e) {} }
-isMusicPlaying = true; btnMediaPause.textContent = 'Pause';
+if (activeMediaType === 'audio') {
+audioPlayer.play().catch(() => {});
+} else if (activeMediaType === 'youtube' && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+stopSpeechRecognition();
+try { ytPlayer.playVideo(); } catch (e) {}
+}
+isMusicPlaying = true;
+btnMediaPause.textContent = 'Pause';
 }
 btnMediaPause.addEventListener('click', () => {
-if (isMusicPlaying) { pauseAllMedia(); statusEl.textContent = 'Musique en pause'; }
-else { resumeAllMedia(); statusEl.textContent = 'Lecture en cours'; }
+if (isMusicPlaying) {
+pauseAllMedia();
+statusEl.textContent = 'Musique en pause';
+} else {
+resumeAllMedia();
+statusEl.textContent = 'Lecture en cours';
+}
 });
-btnMediaNext.addEventListener('click', () => { if (activeMediaType === 'youtube') playNextYtInQueue(); });
-btnMediaStop.addEventListener('click', () => { stopAllMedia(); statusEl.textContent = 'Lecture arretee'; });
-audioPlayer.addEventListener('ended', () => { isMusicPlaying = false; btnMediaPause.textContent = 'Lire'; });
+btnMediaNext.addEventListener('click', () => {
+if (activeMediaType === 'youtube') {
+playNextYtInQueue();
+}
+});
+btnMediaStop.addEventListener('click', () => {
+stopAllMedia();
+statusEl.textContent = 'Lecture arretee';
+});
+audioPlayer.addEventListener('ended', () => {
+isMusicPlaying = false;
+btnMediaPause.textContent = 'Lire';
+});
 function playYouTubeQueue(videoIds, labelText) {
-stopAllMedia(); stopSpeechRecognition();
-ytPlaylistIds = videoIds.slice(); ytPlaylistIdx = 0; activeMediaType = 'youtube';
-mediaBar.classList.add('show'); ytBox.classList.add('show');
+stopAllMedia();
+stopSpeechRecognition();
+ytPlaylistIds = videoIds.slice();
+ytPlaylistIdx = 0;
+activeMediaType = 'youtube';
+mediaBar.classList.add('show');
+ytBox.classList.add('show');
 btnMediaNext.style.display = ytPlaylistIds.length > 1 ? '' : 'none';
-mediaLabel.textContent = labelText || 'YouTube'; btnMediaPause.textContent = 'Pause'; isMusicPlaying = true;
+mediaLabel.textContent = labelText || 'YouTube';
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
 const runLoad = () => {
 stopSpeechRecognition();
-ytPlayer.loadVideoById(ytPlaylistIds.at(0));
+ytPlayer.loadVideoById(ytPlaylistIds[0]);
 setMediaVolumePercent(isDucked || isSpeaking ? 10 : 100);
 };
-if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') runLoad();
-else { pendingYtAction = runLoad; loadYouTubeApi(); }
+if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+runLoad();
+} else {
+pendingYtAction = runLoad;
+loadYouTubeApi();
+}
 }
 async function searchAndPlayAudius(query) {
-const hosts = new Array(new Array('discoveryprovider', 'audius', 'co'), new Array('discoveryprovider2', 'audius', 'co'), new Array('discoveryprovider3', 'audius', 'co'));
+const hosts = [
+['discoveryprovider', 'audius', 'co'],
+['discoveryprovider2', 'audius', 'co'],
+['discoveryprovider3', 'audius', 'co']
+];
 for (let i = 0; i < hosts.length; i++) {
 try {
-const res = await getJsonXHR(buildApiUrl(hosts.at(i), 'v1/tracks/search', { query: query, app_name: 'GateboxMiku' }));
-const tracks = (res && Array.isArray(res.data)) ? res.data : new Array();
+const searchUrl = buildApiUrl(hosts[i], 'v1/tracks/search', {
+query: query,
+app_name: 'GateboxMiku'
+});
+const res = await getJsonXHR(searchUrl);
+const tracks = (res && Array.isArray(res.data)) ? res.data : [];
 for (let j = 0; j < tracks.length; j++) {
-const tr = tracks.at(j);
+const tr = tracks[j];
 if (tr && tr.id && tr.is_streamable !== false) {
-const streamUrl = buildApiUrl(hosts.at(i), 'v1/tracks/' + tr.id + '/stream', { app_name: 'GateboxMiku' });
-const label = (tr.user && tr.user.name) ? (tr.title + ' - ' + tr.user.name) : tr.title;
-stopAllMedia(); audioPlayer.src = streamUrl; audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
+const streamUrl = buildApiUrl(hosts[i], 'v1/tracks/' + tr.id + '/stream', {
+app_name: 'GateboxMiku'
+});
+const artist = (tr.user && tr.user.name) ? tr.user.name : '';
+const label = artist ? (tr.title + ' - ' + artist) : tr.title;
+stopAllMedia();
+audioPlayer.src = streamUrl;
+audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
 await audioPlayer.play();
-activeMediaType = 'audio'; mediaBar.classList.add('show'); btnMediaNext.style.display = 'none';
-mediaLabel.textContent = label; btnMediaPause.textContent = 'Pause'; isMusicPlaying = true;
+activeMediaType = 'audio';
+mediaBar.classList.add('show');
+btnMediaNext.style.display = 'none';
+mediaLabel.textContent = label;
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
 return label;
 }
 }
@@ -530,18 +714,36 @@ return label;
 return null;
 }
 async function searchAndPlayRadio(stationQuery) {
-const radioHosts = new Array(new Array('de1', 'api', 'radio-browser', 'info'), new Array('nl1', 'api', 'radio-browser', 'info'), new Array('at1', 'api', 'radio-browser', 'info'));
+const radioHosts = [
+['de1', 'api', 'radio-browser', 'info'],
+['nl1', 'api', 'radio-browser', 'info'],
+['at1', 'api', 'radio-browser', 'info']
+];
 for (let i = 0; i < radioHosts.length; i++) {
 try {
-const list = await getJsonXHR(buildApiUrl(radioHosts.at(i), 'json/stations/search', { name: stationQuery, limit: 5, order: 'votes', reverse: 'true', hidebroken: 'true' }));
+const url = buildApiUrl(radioHosts[i], 'json/stations/search', {
+name: stationQuery,
+limit: 5,
+order: 'votes',
+reverse: 'true',
+hidebroken: 'true'
+});
+const list = await getJsonXHR(url);
 if (Array.isArray(list)) {
 for (let j = 0; j < list.length; j++) {
-const st = list.at(j), stream = st.url_resolved || st.url;
+const st = list[j];
+const stream = st.url_resolved || st.url;
 if (stream && stream.startsWith('https://')) {
-stopAllMedia(); audioPlayer.src = stream; audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
+stopAllMedia();
+audioPlayer.src = stream;
+audioPlayer.volume = (isDucked || isSpeaking) ? 0.10 : 1.0;
 await audioPlayer.play();
-activeMediaType = 'audio'; mediaBar.classList.add('show'); btnMediaNext.style.display = 'none';
-mediaLabel.textContent = 'Radio : ' + st.name; btnMediaPause.textContent = 'Pause'; isMusicPlaying = true;
+activeMediaType = 'audio';
+mediaBar.classList.add('show');
+btnMediaNext.style.display = 'none';
+mediaLabel.textContent = 'Radio : ' + st.name;
+btnMediaPause.textContent = 'Pause';
+isMusicPlaying = true;
 return st.name;
 }
 }
@@ -551,29 +753,70 @@ return st.name;
 return null;
 }
 async function handleMusicCommand(rawQuery) {
-const trimmed = rawQuery.trim(), plain = normalizePlain(trimmed), directId = extractYouTubeId(trimmed);
-if (directId) { triggerAnimation('happyJump', 2.2); playYouTubeQueue(new Array(directId), 'Video YouTube'); speakFrench("Je lance votre video YouTube dans la page."); return; }
+const trimmed = rawQuery.trim();
+const plain = normalizePlain(trimmed);
+const directId = extractYouTubeId(trimmed);
+if (directId) {
+triggerAnimation('happyJump', 2.2);
+playYouTubeQueue([directId], 'Video YouTube');
+speakFrench("Je lance votre video YouTube dans la page.");
+return;
+}
 if (plain.includes('radio')) {
-const stationName = removeStopWords(trimmed, new Array('miku', 'mets', 'lance', 'ecoute', 'ecouter', 'joue', 'la', 'radio', 'fm', 'webradio')) || 'FIP';
-triggerAnimation('think', 2.0); statusEl.textContent = 'Recherche radio : ' + stationName + '...';
+const stationName = removeStopWords(trimmed, [
+'miku', 'mets', 'lance', 'ecoute', 'ecouter', 'joue', 'la', 'radio', 'fm', 'webradio'
+]) || 'FIP';
+triggerAnimation('think', 2.0);
+statusEl.textContent = 'Recherche radio : ' + stationName + '...';
 const playedRadio = await searchAndPlayRadio(stationName);
-if (playedRadio) { triggerAnimation('happyJump', 2.2); speakFrench("Je mets la radio " + playedRadio + "."); return; }
+if (playedRadio) {
+triggerAnimation('happyJump', 2.2);
+speakFrench("Je mets la radio " + playedRadio + ".");
+return;
+}
 }
 const forceYoutube = plain.includes('youtube');
-const songQuery = removeStopWords(trimmed, new Array('miku', 'joue', 'mets', 'lance', 'ecoute', 'ecouter', 'lire', 'lis', 'ouvre', 'sur', 'youtube', 'la', 'musique', 'une', 'chanson', 'de', 'du')) || 'Hatsune Miku';
-triggerAnimation('think', 2.0); statusEl.textContent = 'Recherche : ' + songQuery + '...';
+const songQuery = removeStopWords(trimmed, [
+'miku', 'joue', 'mets', 'lance', 'ecoute', 'ecouter', 'lire', 'lis', 'ouvre',
+'sur', 'youtube', 'la', 'musique', 'une', 'chanson', 'de', 'du'
+]) || 'Hatsune Miku';
+triggerAnimation('think', 2.0);
+statusEl.textContent = 'Recherche : ' + songQuery + '...';
 if (!forceYoutube) {
 const playedLabel = await searchAndPlayAudius(songQuery);
-if (playedLabel) { triggerAnimation('happyJump', 2.4); speakFrench("Je lance " + playedLabel + "."); return; }
+if (playedLabel) {
+triggerAnimation('happyJump', 2.4);
+speakFrench("Je lance " + playedLabel + ".");
+return;
+}
 }
 const ytIds = await searchYouTubeEmbeddableIds(songQuery);
-if (ytIds.length > 0) { triggerAnimation('happyJump', 2.4); playYouTubeQueue(ytIds, 'YouTube : ' + songQuery); speakFrench("Je lance " + songQuery + " sur YouTube."); return; }
+if (ytIds.length > 0) {
+triggerAnimation('happyJump', 2.4);
+playYouTubeQueue(ytIds, 'YouTube : ' + songQuery);
+speakFrench("Je lance " + songQuery + " sur YouTube.");
+return;
+}
 const fallbackAudius = await searchAndPlayAudius(songQuery);
-if (fallbackAudius) { triggerAnimation('happyJump', 2.4); speakFrench("Je lance " + fallbackAudius + "."); return; }
+if (fallbackAudius) {
+triggerAnimation('happyJump', 2.4);
+speakFrench("Je lance " + fallbackAudius + ".");
+return;
+}
 speakFrench("Desolee, je n'ai trouve aucune video lisible pour " + songQuery + ".");
 }
+// =========================================================
+// 4. METEO ACTUELLE & PREVISIONS DEMAIN / APRES-DEMAIN
+// =========================================================
 function extractCityName(rawQuery) {
-return removeStopWords(rawQuery, new Array('miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles', 'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux', 'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans', 'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres', 'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant')) || 'paris';
+const stopWords = [
+'miku', 'meteo', 'prevision', 'previsions', 'quel', 'quelle', 'quels', 'quelles',
+'temps', 'fait', 'fera', 'il', 't', 'sera', 'a', 'au', 'aux',
+'sur', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'pour', 'dans',
+'vers', 'chez', 'ville', 'aujourd', 'hui', 'demain', 'apres',
+'donne', 'moi', 'dis', 'est', 'temperature', 'actuelle', 'maintenant'
+];
+return removeStopWords(rawQuery, stopWords) || 'paris';
 }
 function weatherCodeToText(code) {
 if (code === 0) return 'un ciel degage';
@@ -587,138 +830,315 @@ return "de l'orage";
 }
 async function findCoords(city) {
 const presets = {
-'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 }, 'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
-'marseille': { name: 'Marseille', lat: 43.2965, lon: 5.3698 }, 'toulouse': { name: 'Toulouse', lat: 43.6047, lon: 1.4442 },
-'nice': { name: 'Nice', lat: 43.7102, lon: 7.2620 }, 'nantes': { name: 'Nantes', lat: 47.2184, lon: -1.5536 },
-'strasbourg': { name: 'Strasbourg', lat: 48.5734, lon: 7.7521 }, 'montpellier': { name: 'Montpellier', lat: 43.6108, lon: 3.8767 },
-'bordeaux': { name: 'Bordeaux', lat: 44.8378, lon: -0.5792 }, 'lille': { name: 'Lille', lat: 50.6292, lon: 3.0573 },
-'rennes': { name: 'Rennes', lat: 48.1173, lon: -1.6778 }, 'annecy': { name: 'Annecy', lat: 45.8992, lon: 6.1294 },
-'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 }, 'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
+'paris': { name: 'Paris', lat: 48.8566, lon: 2.3522 },
+'lyon': { name: 'Lyon', lat: 45.7640, lon: 4.8357 },
+'marseille': { name: 'Marseille', lat: 43.2965, lon: 5.3698 },
+'toulouse': { name: 'Toulouse', lat: 43.6047, lon: 1.4442 },
+'nice': { name: 'Nice', lat: 43.7102, lon: 7.2620 },
+'nantes': { name: 'Nantes', lat: 47.2184, lon: -1.5536 },
+'strasbourg': { name: 'Strasbourg', lat: 48.5734, lon: 7.7521 },
+'montpellier': { name: 'Montpellier', lat: 43.6108, lon: 3.8767 },
+'bordeaux': { name: 'Bordeaux', lat: 44.8378, lon: -0.5792 },
+'lille': { name: 'Lille', lat: 50.6292, lon: 3.0573 },
+'rennes': { name: 'Rennes', lat: 48.1173, lon: -1.6778 },
+'annecy': { name: 'Annecy', lat: 45.8992, lon: 6.1294 },
+'grenoble': { name: 'Grenoble', lat: 45.1885, lon: 5.7245 },
+'tokyo': { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
 };
 if (presets[city]) return presets[city];
 try {
-const d1 = await getJsonXHR(buildApiUrl(new Array('api-adresse', 'data', 'gouv', 'fr'), 'search/', { q: city, type: 'municipality', limit: 1 }));
-if (d1 && d1.features && d1.features.length) { const f = d1.features.at(0); return { name: f.properties.city || f.properties.name, lat: f.geometry.coordinates.at(1), lon: f.geometry.coordinates.at(0) }; }
+const u1 = buildApiUrl(['api-adresse', 'data', 'gouv', 'fr'], 'search/', {
+q: city,
+type: 'municipality',
+limit: 1
+});
+const d1 = await getJsonXHR(u1);
+if (d1 && d1.features && d1.features.length) {
+const f = d1.features[0];
+return {
+name: f.properties.city || f.properties.name,
+lat: f.geometry.coordinates[1],
+lon: f.geometry.coordinates[0]
+};
+}
 } catch (e) {}
 try {
-const d2 = await getJsonXHR(buildApiUrl(new Array('geocoding-api', 'open-meteo', 'com'), 'v1/search', { name: city, count: 1, language: 'fr', format: 'json' }));
-if (d2 && d2.results && d2.results.length) { const r = d2.results.at(0); return { name: r.name, lat: r.latitude, lon: r.longitude }; }
+const u2 = buildApiUrl(['geocoding-api', 'open-meteo', 'com'], 'v1/search', {
+name: city,
+count: 1,
+language: 'fr',
+format: 'json'
+});
+const d2 = await getJsonXHR(u2);
+if (d2 && d2.results && d2.results.length) {
+return {
+name: d2.results[0].name,
+lat: d2.results[0].latitude,
+lon: d2.results[0].longitude
+};
+}
 } catch (e) {}
 try {
-const d3 = await getJsonXHR(buildApiUrl(new Array('photon', 'komoot', 'io'), 'api/', { q: city, limit: 1 }));
-if (d3 && d3.features && d3.features.length) { const f = d3.features.at(0); return { name: f.properties.name || city, lat: f.geometry.coordinates.at(1), lon: f.geometry.coordinates.at(0) }; }
+const u3 = buildApiUrl(['photon', 'komoot', 'io'], 'api/', {
+q: city,
+limit: 1
+});
+const d3 = await getJsonXHR(u3);
+if (d3 && d3.features && d3.features.length) {
+const f = d3.features[0];
+return {
+name: f.properties.name || city,
+lat: f.geometry.coordinates[1],
+lon: f.geometry.coordinates[0]
+};
+}
 } catch (e) {}
 return null;
 }
 async function handleWeather(rawQuery) {
 triggerAnimation('think', 2.0);
-const plain = normalizePlain(rawQuery), isAfterTomorrow = plain.includes('apres demain') || plain.includes('apres-demain'), isTomorrow = !isAfterTomorrow && plain.includes('demain');
-const dayOffset = isAfterTomorrow ? 2 : (isTomorrow ? 1 : 0), city = extractCityName(rawQuery);
+const plain = normalizePlain(rawQuery);
+const isAfterTomorrow = plain.includes('apres demain') || plain.includes('apres-demain');
+const isTomorrow = !isAfterTomorrow && plain.includes('demain');
+const dayOffset = isAfterTomorrow ? 2 : (isTomorrow ? 1 : 0);
+const city = extractCityName(rawQuery);
 statusEl.textContent = 'Recherche meteo' + (dayOffset === 1 ? ' de demain' : (dayOffset === 2 ? " d'apres-demain" : '')) + ' pour ' + city + '...';
 const place = await findCoords(city);
-if (!place) { speakFrench("Je n'ai pas trouve la ville " + city + "."); return; }
-const lat = Number(place.lat).toFixed(4), lon = Number(place.lon).toFixed(4);
+if (!place) {
+speakFrench("Je n'ai pas trouve la ville " + city + ".");
+return;
+}
+const lat = Number(place.lat).toFixed(4);
+const lon = Number(place.lon).toFixed(4);
 try {
 if (dayOffset > 0) {
-const fData = await getJsonXHR(buildApiUrl(new Array('api', 'open-meteo', 'com'), 'v1/forecast', { latitude: lat, longitude: lon, daily: 'weather_code,temperature_2m_max,temperature_2m_min', timezone: 'auto', forecast_days: 3 }));
+const fUrl = buildApiUrl(['api', 'open-meteo', 'com'], 'v1/forecast', {
+latitude: lat,
+longitude: lon,
+daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+timezone: 'auto',
+forecast_days: 3
+});
+const fData = await getJsonXHR(fUrl);
 if (fData && fData.daily && Array.isArray(fData.daily.temperature_2m_max) && fData.daily.temperature_2m_max.length > dayOffset) {
+const tMin = Math.round(fData.daily.temperature_2m_min[dayOffset]);
+const tMax = Math.round(fData.daily.temperature_2m_max[dayOffset]);
+const ciel = weatherCodeToText(fData.daily.weather_code[dayOffset]);
+const labelJour = dayOffset === 1 ? 'Demain' : 'Apres-demain';
 triggerAnimation('nod', 2.0);
-speakFrench((dayOffset === 1 ? 'Demain' : 'Apres-demain') + ' a ' + place.name + ', il est prevu ' + weatherCodeToText(fData.daily.weather_code.at(dayOffset)) + ' avec des temperatures allant de ' + Math.round(fData.daily.temperature_2m_min.at(dayOffset)) + ' a ' + Math.round(fData.daily.temperature_2m_max.at(dayOffset)) + ' degres.');
+speakFrench(labelJour + ' a ' + place.name + ', il est prevu ' + ciel + ' avec des temperatures allant de ' + tMin + ' a ' + tMax + ' degres.');
 return;
 }
 } else {
-const wData = await getJsonXHR(buildApiUrl(new Array('api', 'open-meteo', 'com'), 'v1/forecast', { latitude: lat, longitude: lon, current: 'temperature_2m,weather_code' }));
+const wUrl = buildApiUrl(['api', 'open-meteo', 'com'], 'v1/forecast', {
+latitude: lat,
+longitude: lon,
+current: 'temperature_2m,weather_code'
+});
+const wData = await getJsonXHR(wUrl);
 if (wData && wData.current && typeof wData.current.temperature_2m === 'number') {
+const temp = Math.round(wData.current.temperature_2m);
+const ciel = weatherCodeToText(wData.current.weather_code);
 triggerAnimation('nod', 2.0);
-speakFrench('A ' + place.name + ', il fait actuellement ' + Math.round(wData.current.temperature_2m) + ' degres avec ' + weatherCodeToText(wData.current.weather_code) + '.');
+speakFrench('A ' + place.name + ', il fait actuellement ' + temp + ' degres avec ' + ciel + '.');
 return;
 }
 }
-} catch (err) { speakFrench('Erreur meteo : ' + (err && err.message ? err.message : 'erreur')); }
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
+speakFrench('Erreur meteo : ' + msg);
 }
+}
+// =========================================================
+// 5. BASE DE CONNAISSANCES WIKIPEDIA (FR)
+// =========================================================
 function extractWikiTopic(rawQuery) {
-return removeStopWords(rawQuery, new Array('miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition', 'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les', 'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche', 'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'));
+const stopWords = [
+'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
+'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
+'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
+'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
+];
+return removeStopWords(rawQuery, stopWords);
 }
 function cleanWikiExtract(rawExtract) {
 if (!rawExtract) return '';
-let noParens = '', depth = 0;
+let noParens = '';
+let depth = 0;
 for (let i = 0; i < rawExtract.length; i++) {
 const ch = rawExtract.charAt(i);
 if (ch === '(') { depth++; continue; }
 if (ch === ')') { if (depth > 0) depth--; continue; }
 if (depth === 0) noParens += ch;
 }
-let summary = splitSentencesSimple(noParens.split('  ').join(' ').trim()).slice(0, 2).join(' ').trim();
-return summary.length > 340 ? summary.slice(0, 337) + '...' : summary;
+const txt = noParens.split('  ').join(' ').trim();
+const sentences = splitSentencesSimple(txt);
+let summary = sentences.slice(0, 2).join(' ').trim();
+if (summary.length > 340) {
+summary = summary.slice(0, 337) + '...';
+}
+return summary;
 }
 async function handleWikipedia(rawQuery) {
 triggerAnimation('think', 2.2);
 const topic = extractWikiTopic(rawQuery);
-if (!topic) { speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?"); return; }
+if (!topic) {
+speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
+return;
+}
 statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
 try {
-const searchData = await getJsonXHR(buildApiUrl(new Array('fr', 'wikipedia', 'org'), 'w/api.php', { action: 'query', list: 'search', srsearch: topic, srlimit: 1, format: 'json', origin: '' }));
-const hits = (searchData && searchData.query && Array.isArray(searchData.query.search)) ? searchData.query.search : new Array();
-if (!hits.length) { speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + "."); return; }
-const bestTitle = hits.at(0).title;
-const extractData = await getJsonXHR(buildApiUrl(new Array('fr', 'wikipedia', 'org'), 'w/api.php', { action: 'query', prop: 'extracts', exintro: 1, explaintext: 1, redirects: 1, titles: bestTitle, format: 'json', origin: '' }));
-const pages = (extractData && extractData.query && extractData.query.pages) ? extractData.query.pages : {};
-let rawText = '';
-for (const pageId in pages) { if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) { rawText = pages[pageId].extract; break; } }
-const summary = cleanWikiExtract(rawText);
-if (!summary || summary.toLowerCase().includes('peut faire reference a')) { speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?"); return; }
-triggerAnimation('nod', 2.2); speakFrench(summary);
-} catch (err) { speakFrench('Erreur Wikipedia : ' + (err && err.message ? err.message : 'erreur')); }
+const searchUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
+action: 'query',
+list: 'search',
+srsearch: topic,
+srlimit: 1,
+format: 'json',
+origin: '*'
+});
+const searchData = await getJsonXHR(searchUrl);
+const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
+? searchData.query.search
+: [];
+if (!hits.length) {
+speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
+return;
 }
-const chatReplies = new Array(
+const bestTitle = hits[0].title;
+const extractUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
+action: 'query',
+prop: 'extracts',
+exintro: 1,
+explaintext: 1,
+redirects: 1,
+titles: bestTitle,
+format: 'json',
+origin: '*'
+});
+const extractData = await getJsonXHR(extractUrl);
+const pages = (extractData && extractData.query && extractData.query.pages)
+? extractData.query.pages
+: {};
+let rawText = '';
+for (const pageId in pages) {
+if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
+rawText = pages[pageId].extract;
+break;
+}
+}
+const summary = cleanWikiExtract(rawText);
+if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
+speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
+return;
+}
+triggerAnimation('nod', 2.2);
+speakFrench(summary);
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
+speakFrench('Erreur Wikipedia : ' + msg);
+}
+}
+// =========================================================
+// 6. MOT-CLE "MIKU" & DIALOGUE LOCAL (SANS EVAL)
+// =========================================================
+const chatReplies = [
 "Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia, la radio ou une musique.",
 "C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
 "Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ou ecouter ?"
-);
+];
 function stripPunctuation(str) {
-let out = ''; const bad = '?!.,;:-';
-for (let i = 0; i < str.length; i++) { if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i); }
+let out = '';
+const bad = '?!.,;:-';
+for (let i = 0; i < str.length; i++) {
+if (bad.indexOf(str.charAt(i)) === -1) out += str.charAt(i);
+}
 return out.trim();
 }
 function extractAfterWakeWord(rawText) {
-const wakeVariants = new Array('miku', 'mikou', 'micou', 'miko', 'mickou', 'myku');
-const words = rawText.trim().split(' '); let found = false; const keptWords = new Array();
+const wakeVariants = ['miku', 'mikou', 'micou', 'miko', 'mickou', 'myku'];
+const words = rawText.trim().split(' ');
+let found = false;
+const keptWords = [];
 for (let i = 0; i < words.length; i++) {
-const w = words.at(i);
-if (wakeVariants.indexOf(stripPunctuation(w).toLowerCase()) !== -1) found = true;
-else keptWords.push(w);
+const w = words[i];
+const cleanWord = stripPunctuation(w).toLowerCase();
+if (wakeVariants.indexOf(cleanWord) !== -1) {
+found = true;
+} else {
+keptWords.push(w);
+}
 }
 if (!found && Date.now() > awakeUntil) return null;
-return { wakeDetected: found, command: stripPunctuation(keptWords.join(' ')) };
+return {
+wakeDetected: found,
+command: stripPunctuation(keptWords.join(' '))
+};
 }
 function tryCalculate(low) {
-let cleaned = low.split('combien font').join('').split('calcule').join('').split('fois').join('').split('x').join('').split('plus').join('+').split('moins').join('-').split(',').join('.');
-let expr = ''; const allowed = '0123456789+/.-';
-for (let i = 0; i < cleaned.length; i++) { const ch = cleaned.charAt(i); if (allowed.indexOf(ch) !== -1) expr += ch; }
+let cleaned = low
+.split('combien font').join('')
+.split('calcule').join('')
+.split('fois').join('')
+.split('x').join('')
+.split('plus').join('+')
+.split('moins').join('-')
+.split(',').join('.');
+let expr = '';
+const allowed = '0123456789+*/.-';
+for (let i = 0; i < cleaned.length; i++) {
+const ch = cleaned.charAt(i);
+if (allowed.indexOf(ch) !== -1) expr += ch;
+}
 if (!expr) return null;
-let opIdx = -1, opChar = '';
-for (let i = 1; i < expr.length; i++) { const c = expr.charAt(i); if (c === '+' || c === '-' || c === '' || c === '/') { opIdx = i; opChar = c; break; } }
+let opIdx = -1;
+let opChar = '';
+for (let i = 1; i < expr.length; i++) {
+const c = expr.charAt(i);
+if (c === '+' || c === '-' || c === '*' || c === '/') {
+opIdx = i;
+opChar = c;
+break;
+}
+}
 if (opIdx === -1) return null;
-const a = parseFloat(expr.slice(0, opIdx)), b = parseFloat(expr.slice(opIdx + 1));
+const a = parseFloat(expr.slice(0, opIdx));
+const b = parseFloat(expr.slice(opIdx + 1));
 if (!isFinite(a) || !isFinite(b)) return null;
 let res = NaN;
-if (opChar === '+') res = a + b; else if (opChar === '-') res = a - b; else if (opChar === '*') res = a * b; else if (opChar === '/' && b !== 0) res = a / b;
-return (typeof res === 'number' && isFinite(res)) ? 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virgule ') + '.' : null;
+if (opChar === '+') res = a + b;
+else if (opChar === '-') res = a - b;
+else if (opChar === '*') res = a * b;
+else if (opChar === '/' && b !== 0) res = a / b;
+if (typeof res === 'number' && isFinite(res)) {
+return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virgule ') + '.';
+}
+return null;
 }
 function isWikiQuery(plain) {
-const triggers = new Array('c est quoi', 'qu est ce que', 'qu est ce qu', 'qui est', 'qui etait', 'definition', 'explique', 'parle moi de', 'parle de', 'wikipedia', 'recherche', 'cherche', 'infos sur', 'information sur', 'informations sur', 'que sais tu sur', 'connais tu');
-for (let i = 0; i < triggers.length; i++) { if (plain.includes(triggers.at(i))) return true; }
+const triggers = [
+'c est quoi', 'qu est ce que', 'qu est ce qu', 'qui est', 'qui etait',
+'definition', 'explique', 'parle moi de', 'parle de', 'wikipedia',
+'recherche', 'cherche', 'infos sur', 'information sur', 'informations sur',
+'que sais tu sur', 'connais tu'
+];
+for (let i = 0; i < triggers.length; i++) {
+if (plain.includes(triggers[i])) return true;
+}
 return false;
 }
 function processQuestion(rawText, fromVoice = false) {
 let q = rawText.trim();
 if (fromVoice) {
 const extracted = extractAfterWakeWord(q);
-if (extracted === null) { awakeUntil = 0; if (!isSpeaking) restoreMediaVolume(); statusEl.textContent = isNightMode ? 'Mode nuit (dites Miku)...' : 'En veille (dites Miku)...'; return; }
+if (extracted === null) {
+awakeUntil = 0;
+if (!isSpeaking) restoreMediaVolume();
+statusEl.textContent = 'En veille (dites Miku)...';
+return;
+}
 duckMediaVolume(10000);
 if (extracted.command === '') {
 awakeUntil = Date.now() + 10000;
-if (isNightMode) setNightMode(false, true);
 triggerAnimation('wave', 2.4);
 speakFrench("Oui, je vous ecoute !", true);
 return;
@@ -726,240 +1146,499 @@ return;
 q = extracted.command;
 }
 awakeUntil = 0;
-const low = q.toLowerCase(), plain = normalizePlain(q);
-if (plain.includes('mode nuit') || plain.includes('active la nuit') || plain.includes('va dormir') || low.includes('bonne nuit') || low.includes('dors bien')) {
-setNightMode(true, true);
-speakFrench("Bonne nuit ! J'affiche l'horloge et je veille sur vous.");
+const low = q.toLowerCase();
+const plain = normalizePlain(q);
+if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
+stopAllMedia();
+triggerAnimation('nod', 1.6);
+speakFrench("J'ai arrete la lecture.");
 return;
 }
-if (plain.includes('mode jour') || plain.includes('reveille toi') || plain.includes('debout') || plain.includes('quitte la nuit')) {
-setNightMode(false, true);
-triggerAnimation('stretch', 3.2);
-speakFrench("Bonjour ! Je suis bien reveillee.");
+if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) {
+pauseAllMedia();
+restoreMediaVolume();
+statusEl.textContent = 'Musique en pause';
 return;
 }
-if (isNightMode) setNightMode(false, true);
-if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) { stopAllMedia(); triggerAnimation('nod', 1.6); speakFrench("J'ai arrete la lecture."); return; }
-if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) { pauseAllMedia(); restoreMediaVolume(); statusEl.textContent = 'Musique en pause'; return; }
-if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) { resumeAllMedia(); restoreMediaVolume(); statusEl.textContent = 'Reprise de la lecture'; return; }
-if (plain === 'suivant' || plain === 'morceau suivant' || plain === 'video suivante') { if (activeMediaType === 'youtube') playNextYtInQueue(); restoreMediaVolume(); return; }
-if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique') || plain.includes('radio')) { handleMusicCommand(q); return; }
-if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) { handleWeather(q); return; }
-if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) { triggerAnimation('wave', 2.8); speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox."); return; }
-if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) { triggerAnimation('happyJump', 2.2); speakFrench("Oh, merci beaucoup ! Vous me rendez vraiment heureuse."); return; }
-if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) { triggerAnimation('nod', 1.8); speakFrench("Avec grand plaisir !"); return; }
-if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va') || low.includes('\u00e7a va')) { triggerAnimation('happyJump', 2.0); speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?"); return; }
-if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) { triggerAnimation('wave', 2.5); speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox."); return; }
-if (low.includes('quelle heure') || low === 'heure') { triggerAnimation('nod', 1.6); const now = new Date(); speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.'); return; }
-if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') { triggerAnimation('nod', 1.6); const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); speakFrench('Nous sommes le ' + dateStr + '.'); return; }
+if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) {
+resumeAllMedia();
+restoreMediaVolume();
+statusEl.textContent = 'Reprise de la lecture';
+return;
+}
+if (plain === 'suivant' || plain === 'morceau suivant' || plain === 'video suivante') {
+if (activeMediaType === 'youtube') {
+playNextYtInQueue();
+}
+restoreMediaVolume();
+return;
+}
+if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique') || plain.includes('radio')) {
+handleMusicCommand(q);
+return;
+}
+if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
+handleWeather(q);
+return;
+}
+if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) {
+triggerAnimation('wave', 2.8);
+speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox.");
+return;
+}
+if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) {
+triggerAnimation('happyJump', 2.2);
+speakFrench("Oh, merci beaucoup ! Vous me rendez vraiment heureuse.");
+return;
+}
+if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) {
+triggerAnimation('nod', 1.8);
+speakFrench("Avec grand plaisir !");
+return;
+}
+if (low.includes('bonne nuit') || low.includes('dors bien')) {
+triggerAnimation('wave', 2.6);
+speakFrench("Bonne nuit, faites de beaux reves ! Je veille sur vous.");
+return;
+}
+if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va') || low.includes('\u00e7a va')) {
+triggerAnimation('happyJump', 2.0);
+speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?");
+return;
+}
+if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
+triggerAnimation('wave', 2.5);
+speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
+return;
+}
+if (low.includes('quelle heure') || low === 'heure') {
+triggerAnimation('nod', 1.6);
+const now = new Date();
+speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.');
+return;
+}
+if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
+triggerAnimation('nod', 1.6);
+const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+speakFrench('Nous sommes le ' + dateStr + '.');
+return;
+}
 const calcReply = tryCalculate(low);
-if (calcReply) { triggerAnimation('think', 2.0); speakFrench(calcReply); return; }
-if (isWikiQuery(plain)) { handleWikipedia(q); return; }
-triggerAnimation('nod', 2.0); speakFrench(chatReplies.at(Math.floor(Math.random() * chatReplies.length)));
+if (calcReply) {
+triggerAnimation('think', 2.0);
+speakFrench(calcReply);
+return;
+}
+if (isWikiQuery(plain)) {
+handleWikipedia(q);
+return;
+}
+triggerAnimation('nod', 2.0);
+const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
+speakFrench(reply);
 }
 loadYouTubeApi();
 document.getElementById('btnTest').addEventListener('click', () => {
-autoStandby = true; btnAuto.classList.add('active');
-if (isNightMode) setNightMode(false, true);
+autoStandby = true;
+btnAuto.classList.add('active');
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande.");
 });
-document.getElementById('btnSay').addEventListener('click', () => { const txt = sayInput.value.trim(); if (!txt) return; sayInput.value = ''; processQuestion(txt, false); });
-sayInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const txt = sayInput.value.trim(); if (!txt) return; sayInput.value = ''; processQuestion(txt, false); } });
+document.getElementById('btnSay').addEventListener('click', () => {
+const txt = sayInput.value.trim();
+if (!txt) return;
+sayInput.value = '';
+processQuestion(txt, false);
+});
+// =========================================================
+// 7. ECOUTE CALME DU MOT-CLE "MIKU"
+// =========================================================
 function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
 if (activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil) return;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) { statusEl.textContent = 'Micro non supporte sur ce navigateur'; return; }
+if (!SR) {
+statusEl.textContent = 'Micro non supporte sur ce navigateur';
+return;
+}
 stopSpeechRecognition();
-recognition = new SR(); recognition.lang = 'fr-FR'; recognition.continuous = true; recognition.interimResults = true;
-recognition.onstart = () => { isListening = true; statusEl.textContent = Date.now() < awakeUntil ? 'Miku vous ecoute (son a 10%)...' : (isNightMode ? 'Mode nuit (dites Miku)...' : 'En veille (dites Miku)...'); };
+recognition = new SR();
+recognition.lang = 'fr-FR';
+recognition.continuous = true;
+recognition.interimResults = true;
+recognition.onstart = () => {
+isListening = true;
+statusEl.textContent = Date.now() < awakeUntil
+? 'Miku vous ecoute (son a 10%)...'
+: 'En veille (dites Miku)...';
+};
 recognition.onresult = (e) => {
-const last = e.results.length - 1, resultList = e.results.item(last), alt = resultList ? resultList.item(0) : null, transcript = alt ? alt.transcript : '';
+const last = e.results.length - 1;
+const resultList = e.results[last];
+const alt = resultList ? resultList[0] : null;
+const transcript = alt ? alt.transcript : '';
 if (!transcript) return;
 const lowT = normalizePlain(transcript);
-if (lowT.includes('miku') || lowT.includes('mikou') || lowT.includes('micou') || lowT.includes('miko')) duckMediaVolume(10000);
-if (resultList.isFinal) processQuestion(transcript, true);
+if (lowT.includes('miku') || lowT.includes('mikou') || lowT.includes('micou') || lowT.includes('miko')) {
+duckMediaVolume(10000);
+}
+if (resultList.isFinal) {
+processQuestion(transcript, true);
+}
 };
-recognition.onerror = (ev) => { isListening = false; if (ev && ev.error === 'not-allowed') { autoStandby = false; btnAuto.classList.remove('active'); statusEl.textContent = "Autorisez le micro puis activez Veille Miku"; } };
-recognition.onend = () => { isListening = false; if (autoStandby && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil)) restartTimer = setTimeout(startStandbyMic, 1500); };
-try { recognition.start(); } catch (e) { isListening = false; }
+recognition.onerror = (ev) => {
+isListening = false;
+const code = ev ? ev.error : '';
+if (code === 'not-allowed') {
+autoStandby = false;
+btnAuto.classList.remove('active');
+statusEl.textContent = "Autorisez le micro puis activez Veille Miku";
+}
+};
+recognition.onend = () => {
+isListening = false;
+if (autoStandby && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil)) {
+restartTimer = setTimeout(startStandbyMic, 1500);
+}
+};
+try {
+recognition.start();
+} catch (e) {
+isListening = false;
+}
 }
 document.getElementById('btnMic').addEventListener('click', () => {
-awakeUntil = Date.now() + 10000; duckMediaVolume(10000);
-if (isNightMode) setNightMode(false, true);
-if (!isListening) { autoStandby = true; btnAuto.classList.add('active'); startStandbyMic(); } else statusEl.textContent = 'Miku vous ecoute (son a 10%)...';
+awakeUntil = Date.now() + 10000;
+duckMediaVolume(10000);
+if (!isListening) {
+autoStandby = true;
+btnAuto.classList.add('active');
+startStandbyMic();
+} else {
+statusEl.textContent = 'Miku vous ecoute (son a 10%)...';
+}
 });
-btnAuto.addEventListener('click', () => { autoStandby = !autoStandby; btnAuto.classList.toggle('active', autoStandby); if (autoStandby) startStandbyMic(); else { stopSpeechRecognition(); restoreMediaVolume(); statusEl.textContent = 'Micro coupe'; } });
-const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader, VrmNs = window.THREE_VRM || THREE;
+btnAuto.addEventListener('click', () => {
+autoStandby = !autoStandby;
+btnAuto.classList.toggle('active', autoStandby);
+if (autoStandby) {
+startStandbyMic();
+} else {
+stopSpeechRecognition();
+restoreMediaVolume();
+statusEl.textContent = 'Micro coupe';
+}
+});
+// =========================================================
+// 8. SCENE 3D VRM (-10% DE TAILLE) & ANIMATIONS EXPRESSIVES
+// =========================================================
+const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
+const VrmNs = window.THREE_VRM || THREE;
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 0.72, 3.30); camera.lookAt(0, 0.68, 0);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setClearColor(0x000000, 0);
-renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+camera.position.set(0, 0.72, 3.30);
+camera.lookAt(0, 0.68, 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(1);
+renderer.outputEncoding = THREE.sRGBEncoding;
 stage.appendChild(renderer.domElement);
-const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
-scene.add(ambientLight);
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.2); dirLight.position.set(1, 2.5, 2); scene.add(dirLight);
-const ringInner = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.37, 64), new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide }));
-ringInner.rotation.x = -Math.PI / 2; ringInner.position.y = 0.005; scene.add(ringInner);
-const ringOuter = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.45, 64), new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
-ringOuter.rotation.x = -Math.PI / 2; ringOuter.position.y = 0.003; scene.add(ringOuter);
+scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+dirLight.position.set(1, 2.5, 2);
+scene.add(dirLight);
+const ringInner = new THREE.Mesh(
+  new THREE.RingGeometry(0.34, 0.37, 64),
+  new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
+);
+ringInner.rotation.x = -Math.PI / 2;
+ringInner.position.y = 0.005;
+scene.add(ringInner);
+const ringOuter = new THREE.Mesh(
+  new THREE.RingGeometry(0.43, 0.45, 64),
+  new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+);
+ringOuter.rotation.x = -Math.PI / 2;
+ringOuter.position.y = 0.003;
+scene.add(ringOuter);
 let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
-renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length === 1) { lastX = e.touches.item(0).clientX; touchMoved = false; } if (autoStandby && !isListening && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying)) startStandbyMic(); });
-renderer.domElement.addEventListener('touchmove', (e) => { if (e.touches.length === 1 && lastX !== null) { const dx = e.touches.item(0).clientX - lastX; if (Math.abs(dx) > 4) touchMoved = true; userYaw += dx * 0.012; lastX = e.touches.item(0).clientX; } });
+renderer.domElement.addEventListener('touchstart', (e) => {
+if (e.touches.length === 1) {
+lastX = e.touches[0].clientX;
+touchMoved = false;
+}
+if (autoStandby && !isListening && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying)) {
+startStandbyMic();
+}
+});
+renderer.domElement.addEventListener('touchmove', (e) => {
+if (e.touches.length === 1 && lastX !== null) {
+const dx = e.touches[0].clientX - lastX;
+if (Math.abs(dx) > 4) touchMoved = true;
+userYaw += dx * 0.012;
+lastX = e.touches[0].clientX;
+}
+});
 renderer.domElement.addEventListener('touchend', () => {
 const now = Date.now();
 if (!touchMoved) {
 if (now - lastTap < 320) {
 const isClean = document.body.classList.toggle('fullscreen-clean');
-if (isClean && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-else if (!isClean && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+if (isClean && document.documentElement.requestFullscreen) {
+document.documentElement.requestFullscreen().catch(() => {});
+} else if (!isClean && document.fullscreenElement) {
+document.exitFullscreen().catch(() => {});
+}
 } else {
-if (isNightMode) { setNightMode(false, false); triggerAnimation('stretch', 3.0); }
-else { const tapAnims = new Array('wave', 'happyJump', 'nod', 'stretch'); triggerAnimation(tapAnims.at(Math.floor(Math.random() * tapAnims.length)), 2.6); }
+const tapAnims = ['wave', 'happyJump', 'nod'];
+const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
+triggerAnimation(pick, 2.2);
 }
 }
-lastTap = now; lastX = null;
+lastTap = now;
+lastX = null;
 });
 function curlFinger(hum, fingerName, a1, a2, a3) {
-const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal'), l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate'), l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
-if (l1) l1.rotation.z = -a1; if (l2) l2.rotation.z = -a2; if (l3) l3.rotation.z = -a3;
-const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal'), r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate'), r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
-if (r1) r1.rotation.z = a1; if (r2) r2.rotation.z = a2; if (r3) r3.rotation.z = a3;
-}
-function curlFingerRightOnly(hum, fingerName, a1, a2, a3) {
-const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal'), r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate'), r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
-if (r1) r1.rotation.z = a1; if (r2) r2.rotation.z = a2; if (r3) r3.rotation.z = a3;
-}
-function curlRightFingers(hum, factor) {
-curlFingerRightOnly(hum, 'Index', 0.25 * factor, 0.30 * factor, 0.20 * factor);
-curlFingerRightOnly(hum, 'Middle', 0.32 * factor, 0.38 * factor, 0.25 * factor);
-curlFingerRightOnly(hum, 'Ring', 0.38 * factor, 0.44 * factor, 0.30 * factor);
-curlFingerRightOnly(hum, 'Little', 0.45 * factor, 0.50 * factor, 0.35 * factor);
+const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal');
+const l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate');
+const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
+if (l1) l1.rotation.z = -a1;
+if (l2) l2.rotation.z = -a2;
+if (l3) l3.rotation.z = -a3;
+const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
+const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
+const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
+if (r1) r1.rotation.z = a1;
+if (r2) r2.rotation.z = a2;
+if (r3) r3.rotation.z = a3;
 }
 function relaxAllFingers(hum) {
-curlFinger(hum, 'Index', 0.25, 0.30, 0.20); curlFinger(hum, 'Middle', 0.32, 0.38, 0.25); curlFinger(hum, 'Ring', 0.38, 0.44, 0.30); curlFinger(hum, 'Little', 0.45, 0.50, 0.35);
-const lThumbM = hum.getNormalizedBoneNode('leftThumbMetacarpal'), lThumb1 = hum.getNormalizedBoneNode('leftThumbProximal'), lThumb2 = hum.getNormalizedBoneNode('leftThumbIntermediate'), rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal'), rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal'), rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
-if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; } if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; } if (lThumb2) { lThumb2.rotation.y = 0.22; }
-if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; } if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; } if (rThumb2) { rThumb2.rotation.y = -0.22; }
+curlFinger(hum, 'Index', 0.25, 0.30, 0.20);
+curlFinger(hum, 'Middle', 0.32, 0.38, 0.25);
+curlFinger(hum, 'Ring', 0.38, 0.44, 0.30);
+curlFinger(hum, 'Little', 0.45, 0.50, 0.35);
+const lThumbM = hum.getNormalizedBoneNode('leftThumbMetacarpal');
+const lThumb1 = hum.getNormalizedBoneNode('leftThumbProximal');
+const lThumb2 = hum.getNormalizedBoneNode('leftThumbIntermediate');
+const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
+const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
+const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
+if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
+if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
+if (lThumb2) { lThumb2.rotation.y = 0.22; }
+if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
+if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; }
+if (rThumb2) { rThumb2.rotation.y = -0.22; }
 }
-let currentVrm = null, bones = {}, humRef = null;
+let currentVrm = null;
+let bones = {};
+let humRef = null;
 statusEl.textContent = 'Chargement de Miku...';
-const loader = new GLTFLoaderCtor(); loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
+const loader = new GLTFLoaderCtor();
+loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
 function applyRestPose() {
 if (!humRef) return;
-if (bones.hips) bones.hips.rotation.z = 0.025; if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; } if (bones.chest) bones.chest.rotation.x = 0;
-if (bones.lShoulder) bones.lShoulder.rotation.set(0, 0, -0.06); if (bones.rShoulder) bones.rShoulder.rotation.set(0, 0, 0.06);
-if (bones.lUpperArm) bones.lUpperArm.rotation.set(0.14, -0.15, -1.14); if (bones.rUpperArm) bones.rUpperArm.rotation.set(0.14, 0.15, 1.14);
-if (bones.lLowerArm) bones.lLowerArm.rotation.set(-0.15, -0.38, 0); if (bones.rLowerArm) bones.rLowerArm.rotation.set(-0.15, 0.38, 0);
-if (bones.lHand) bones.lHand.rotation.set(-0.12, 0.25, 0.12); if (bones.rHand) bones.rHand.rotation.set(-0.12, -0.25, -0.12);
+if (bones.hips) bones.hips.rotation.z = 0.025;
+if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
+if (bones.chest) { bones.chest.rotation.x = 0; }
+if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
+if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -1.14;
+bones.lUpperArm.rotation.x = 0.14;
+bones.lUpperArm.rotation.y = -0.15;
+}
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.z = 1.14;
+bones.rUpperArm.rotation.x = 0.14;
+bones.rUpperArm.rotation.y = 0.15;
+}
+if (bones.lLowerArm) {
+bones.lLowerArm.rotation.y = -0.38;
+bones.lLowerArm.rotation.x = -0.15;
+bones.lLowerArm.rotation.z = 0;
+}
+if (bones.rLowerArm) {
+bones.rLowerArm.rotation.y = 0.38;
+bones.rLowerArm.rotation.x = -0.15;
+bones.rLowerArm.rotation.z = 0;
+}
+if (bones.lHand) {
+bones.lHand.rotation.x = -0.12;
+bones.lHand.rotation.y = 0.25;
+bones.lHand.rotation.z = 0.12;
+}
+if (bones.rHand) {
+bones.rHand.rotation.x = -0.12;
+bones.rHand.rotation.y = -0.25;
+bones.rHand.rotation.z = -0.12;
+}
 relaxAllFingers(humRef);
 }
 function onAvatarLoaded(gltf) {
 const vrm = gltf.userData.vrm;
-if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) VrmNs.VRMUtils.rotateVRM0(vrm);
-const hum = vrm ? vrm.humanoid : null; humRef = hum;
+if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
+VrmNs.VRMUtils.rotateVRM0(vrm);
+}
+const hum = vrm ? vrm.humanoid : null;
+humRef = hum;
 if (hum) {
 bones = {
-hips: hum.getNormalizedBoneNode('hips'), spine: hum.getNormalizedBoneNode('spine'), chest: hum.getNormalizedBoneNode('chest'),
-neck: hum.getNormalizedBoneNode('neck'), head: hum.getNormalizedBoneNode('head'),
-lShoulder: hum.getNormalizedBoneNode('leftShoulder'), rShoulder: hum.getNormalizedBoneNode('rightShoulder'),
-lUpperArm: hum.getNormalizedBoneNode('leftUpperArm'), rUpperArm: hum.getNormalizedBoneNode('rightUpperArm'),
-lLowerArm: hum.getNormalizedBoneNode('leftLowerArm'), rLowerArm: hum.getNormalizedBoneNode('rightLowerArm'),
-lHand: hum.getNormalizedBoneNode('leftHand'), rHand: hum.getNormalizedBoneNode('rightHand')
+hips: hum.getNormalizedBoneNode('hips'),
+spine: hum.getNormalizedBoneNode('spine'),
+chest: hum.getNormalizedBoneNode('chest'),
+neck: hum.getNormalizedBoneNode('neck'),
+head: hum.getNormalizedBoneNode('head'),
+lShoulder: hum.getNormalizedBoneNode('leftShoulder'),
+rShoulder: hum.getNormalizedBoneNode('rightShoulder'),
+lUpperArm: hum.getNormalizedBoneNode('leftUpperArm'),
+rUpperArm: hum.getNormalizedBoneNode('rightUpperArm'),
+lLowerArm: hum.getNormalizedBoneNode('leftLowerArm'),
+rLowerArm: hum.getNormalizedBoneNode('rightLowerArm'),
+lHand: hum.getNormalizedBoneNode('leftHand'),
+rHand: hum.getNormalizedBoneNode('rightHand')
 };
 applyRestPose();
 }
-if (vrm && vrm.lookAt) vrm.lookAt.target = camera;
-if (vrm && vrm.scene) { vrm.scene.scale.setScalar(0.80); scene.add(vrm.scene); }
+if (vrm && vrm.lookAt) {
+vrm.lookAt.target = camera;
+}
+if (vrm && vrm.scene) {
+vrm.scene.scale.setScalar(0.80);
+scene.add(vrm.scene);
+}
 currentVrm = vrm;
-if (!isNightMode) triggerAnimation('wave', 2.8);
-resetIdleTimer();
+triggerAnimation('wave', 2.5);
 startStandbyMic();
 }
-loader.load('avatar.vrm', onAvatarLoaded, (progress) => { if (progress.total > 0) statusEl.textContent = 'Chargement Miku : ' + Math.min(100, Math.round((progress.loaded / progress.total) * 100)) + ' %'; }, () => { loader.load('avatar.glb', onAvatarLoaded, undefined, () => { statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)'; }); });
-function setVrm(vrm, name1, name0, value) { if (vrm.expressionManager) vrm.expressionManager.setValue(name1, value); else if (vrm.blendShapeProxy) vrm.blendShapeProxy.setValue(name0, value); }
-function smoothRaiseEnvelope(p) { const clamp01 = (v) => Math.max(0, Math.min(1, v)), smooth = (x) => x * x * (3 - 2 * x); return smooth(clamp01(p / 0.22)) * smooth(clamp01((1 - p) / 0.25)); }
-const clock = new THREE.Clock(); let nextBlinkTime = 2.0;
+loader.load(
+'avatar.vrm',
+onAvatarLoaded,
+(progress) => {
+if (progress.total > 0) {
+const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
+statusEl.textContent = 'Chargement Miku : ' + pct + ' %';
+}
+},
+() => {
+loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
+statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
+});
+}
+);
+function setVrm(vrm, name1, name0, value) {
+if (vrm.expressionManager) {
+vrm.expressionManager.setValue(name1, value);
+} else if (vrm.blendShapeProxy) {
+vrm.blendShapeProxy.setValue(name0, value);
+}
+}
+const clock = new THREE.Clock();
+let nextBlinkTime = 2.0;
 function animate() {
 requestAnimationFrame(animate);
-const dt = clock.getDelta(), t = clock.elapsedTime, nowSec = performance.now() / 1000;
+const dt = clock.getDelta();
+const t = clock.elapsedTime;
+const nowSec = performance.now() / 1000;
 let animProgress = 0;
-if (currentAnim) { const elapsed = nowSec - animStartTime; if (elapsed >= animDuration) { currentAnim = null; applyRestPose(); } else animProgress = elapsed / animDuration; }
+if (currentAnim) {
+const elapsed = nowSec - animStartTime;
+if (elapsed >= animDuration) {
+currentAnim = null;
+applyRestPose();
+} else {
+animProgress = elapsed / animDuration;
+}
+}
 const isAwake = Date.now() < awakeUntil;
-ringInner.material.color.setHex(isNightMode ? 0x004488 : (isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))));
-const pulse = 1 + Math.sin(t * (isNightMode ? 1.2 : (isSpeaking || isMusicPlaying ? 8.5 : 2.5))) * 0.03;
+ringInner.material.color.setHex(
+isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
+);
+const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
-let baseY = Math.sin(t * (isNightMode ? 1.1 : 2.0)) * 0.005;
-let headX = isNightMode ? (0.18 + Math.sin(t * 0.9) * 0.025) : (isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035);
-let headY = isNightMode ? Math.sin(t * 0.4) * 0.03 : Math.sin(t * 0.8) * 0.07;
-let headZ = isNightMode ? (0.14 + Math.sin(t * 0.35) * 0.02) : (0.03 + Math.sin(t * 0.55) * 0.03);
+let baseY = Math.sin(t * 2.0) * 0.005;
+let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
+let headY = Math.sin(t * 0.8) * 0.07;
+let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
 let extraJoy = 0;
-let forceEyesClosed = isNightMode;
-if (!isNightMode && isMusicPlaying && !currentAnim) { baseY += Math.abs(Math.sin(t * 4.2)) * 0.014; headZ = Math.sin(t * 4.2) * 0.09; headX += Math.sin(t * 8.4) * 0.03; extraJoy = 0.45; }
-if (currentAnim === 'happyJump') { const env = Math.sin(animProgress * Math.PI); baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env; extraJoy = 0.65 * env; headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env; }
-if (currentAnim === 'nod') { const env = Math.sin(animProgress * Math.PI); headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env; extraJoy = 0.35 * env; }
-if (currentAnim === 'think') { const env = Math.sin(animProgress * Math.PI); headZ = 0.16 * env; headX = -0.06 * env; }
-if (currentAnim === 'lookAround') { const env = Math.sin(animProgress * Math.PI); headY = Math.sin(animProgress * Math.PI * 2) * 0.24 * env; headZ = Math.sin(animProgress * Math.PI * 2) * 0.05 * env; }
-if (currentAnim === 'sigh') { const env = Math.sin(animProgress * Math.PI); headZ = 0.14 * env; headX = 0.08 * env; extraJoy = 0.30 * env; if (env > 0.45) forceEyesClosed = true; }
-if (currentAnim === 'stretch') {
-const env = smoothRaiseEnvelope(animProgress);
-baseY += 0.015 * env; headX = -0.14 * env; extraJoy = 0.50 * env;
-if (env > 0.35) forceEyesClosed = true;
-if (bones.chest) bones.chest.rotation.x = -0.10 * env;
-if (bones.lUpperArm) { bones.lUpperArm.rotation.z = -1.14 + 0.85 * env; bones.lUpperArm.rotation.x = 0.14 - 0.35 * env; }
-if (bones.lLowerArm) { bones.lLowerArm.rotation.y = -0.38 - 0.65 * env; }
+if (isMusicPlaying && !currentAnim) {
+baseY += Math.abs(Math.sin(t * 4.2)) * 0.014;
+headZ = Math.sin(t * 4.2) * 0.09;
+headX += Math.sin(t * 8.4) * 0.03;
+extraJoy = 0.45;
 }
-currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * (isNightMode ? 0.02 : 0.05);
+if (currentAnim === 'happyJump') {
+const env = Math.sin(animProgress * Math.PI);
+baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env;
+extraJoy = 0.65 * env;
+headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env;
+}
+if (currentAnim === 'nod') {
+const env = Math.sin(animProgress * Math.PI);
+headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env;
+extraJoy = 0.35 * env;
+}
+if (currentAnim === 'think') {
+const env = Math.sin(animProgress * Math.PI);
+headZ = 0.16 * env;
+headX = -0.06 * env;
+}
+currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05;
 currentVrm.scene.position.y = baseY;
-if (bones.spine) bones.spine.rotation.x = (isNightMode ? 0.04 : 0) + Math.sin(t * (isNightMode ? 1.1 : 2.0)) * 0.015;
-if (bones.chest && currentAnim !== 'stretch') bones.chest.rotation.x = Math.sin(t * (isNightMode ? 1.1 : 2.0) - 0.3) * 0.025;
-if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * (isNightMode ? 0.015 : 0.04);
-if (currentAnim !== 'stretch') {
-if (bones.lUpperArm) { bones.lUpperArm.rotation.x = 0.14; bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02; }
+if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
+if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
+if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
+if (bones.head) {
+bones.head.rotation.y = headY;
+bones.head.rotation.x = headX;
+bones.head.rotation.z = headZ;
+}
+if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
+if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
 if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
-}
+if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
+if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
 if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-const env = smoothRaiseEnvelope(animProgress), waveOsc = Math.sin(animProgress * Math.PI * 6);
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06 - 0.12 * env;
-bones.rUpperArm.rotation.z = 1.14 - 1.50 * env;
-bones.rUpperArm.rotation.x = 0.14 - 0.35 * env;
-bones.rUpperArm.rotation.y = 0.15 + 0.55 * env;
-bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-bones.rLowerArm.rotation.y = 0.38 + 1.45 * env;
-bones.rLowerArm.rotation.z = (-0.95 + waveOsc * 0.25) * env;
-const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
-bones.rHand.rotation.x = -0.12 * (1 - env);
-bones.rHand.rotation.y = -0.25 - 0.15 * env;
-bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
-headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
-extraJoy = 0.60 * env;
-if (humRef) curlRightFingers(humRef, 1 - 0.85 * env);
-} else if (currentAnim === 'stretch' && bones.rUpperArm && bones.rLowerArm) {
-const env = smoothRaiseEnvelope(animProgress);
-bones.rUpperArm.rotation.z = 1.14 - 0.85 * env;
-bones.rUpperArm.rotation.x = 0.14 - 0.35 * env;
-bones.rLowerArm.rotation.y = 0.38 + 0.65 * env;
-} else {
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
-if (bones.rUpperArm) { bones.rUpperArm.rotation.x = 0.14; bones.rUpperArm.rotation.y = 0.15; bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02; }
-if (bones.rLowerArm) { bones.rLowerArm.rotation.x = -0.15; bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03; bones.rLowerArm.rotation.z = 0; }
-if (bones.rHand) { bones.rHand.rotation.x = -0.12; bones.rHand.rotation.y = -0.25; bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04; }
+const env = Math.sin(animProgress * Math.PI);
+bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
+bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
+bones.rLowerArm.rotation.y = 0.38 + 1.15 * env;
+bones.rLowerArm.rotation.z = Math.sin(t * 11.0) * 0.28 * env;
+bones.rHand.rotation.z = -0.12 + Math.sin(t * 11.0) * 0.22 * env;
+extraJoy = 0.55 * env;
+if (humRef) {
+curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
+curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
 }
-if (bones.head) { bones.head.rotation.y = headY; bones.head.rotation.x = headX; bones.head.rotation.z = headZ; }
+}
 let blinkVal = 0;
-if (t >= nextBlinkTime) { const blinkPhase = (t - nextBlinkTime) / 0.16; if (blinkPhase < 1.0) blinkVal = Math.sin(blinkPhase * Math.PI); else nextBlinkTime = t + 2.5 + Math.random() * 3.0; }
-if (forceEyesClosed) blinkVal = 1.0;
+if (t >= nextBlinkTime) {
+const blinkPhase = (t - nextBlinkTime) / 0.16;
+if (blinkPhase < 1.0) {
+blinkVal = Math.sin(blinkPhase * Math.PI);
+} else {
+nextBlinkTime = t + 2.5 + Math.random() * 3.0;
+}
+}
 setVrm(currentVrm, 'blink', 'Blink', blinkVal);
 if (isSpeaking) {
-setVrm(currentVrm, 'aa', 'A', Math.max(0, Math.sin(t * 15.5)) * 0.78); setVrm(currentVrm, 'oh', 'O', Math.max(0, Math.cos(t * 11.2)) * 0.45); setVrm(currentVrm, 'ee', 'E', Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35); setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
+const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
+const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
+const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
+setVrm(currentVrm, 'aa', 'A', vA);
+setVrm(currentVrm, 'oh', 'O', vO);
+setVrm(currentVrm, 'ee', 'E', vE);
+setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
 } else {
-setVrm(currentVrm, 'aa', 'A', 0); setVrm(currentVrm, 'oh', 'O', 0); setVrm(currentVrm, 'ee', 'E', 0);
-setVrm(currentVrm, 'happy', 'Joy', isNightMode ? 0.12 : Math.max(0.20, extraJoy));
+setVrm(currentVrm, 'aa', 'A', 0);
+setVrm(currentVrm, 'oh', 'O', 0);
+setVrm(currentVrm, 'ee', 'E', 0);
+setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
 }
 currentVrm.update(dt);
 }
@@ -971,6 +1650,9 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+
+
 
 
 
