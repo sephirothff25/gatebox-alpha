@@ -1659,7 +1659,7 @@ if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
 if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-                                             if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+                                                     if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
           // 1. Montee douce (0 -> 25%), maintien (25% -> 72%), descente douce (72% -> 100%)
           const p = animProgress;
           const rise = Math.min(1, p / 0.25);
@@ -1675,13 +1675,13 @@ if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
           // 3. Epaule droite legerement relevee et avancee
           if (bones.rShoulder) {
             bones.rShoulder.rotation.z = 0.06 - 0.14 * env;
-            bones.rShoulder.rotation.y = -0.10 * env;
+            bones.rShoulder.rotation.y = 0.14 * env;
           }
 
-          // 4. Bras droit : releve (Z = 0.12) et ramene vers l'avant (Y = -0.38)
+          // 4. Bras droit : releve (Z = 0.12) et ramene vers l'avant (Y = +0.55)
           bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.12 * env;
           bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
-          bones.rUpperArm.rotation.y = 0.15 * (1 - env) - 0.38 * env;
+          bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.55 * env;
 
           // 5. Avant-bras droit : pliage vertical pur (Z = -1.85)
           bones.rLowerArm.rotation.x = -0.15 * (1 - env);
