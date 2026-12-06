@@ -1659,51 +1659,50 @@ if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
 if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-        if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-          // Courbe d'entree et de sortie tres douce (smoothstep)
+       if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+          // 1. Montee douce (0 -> 25%), maintien (25% -> 72%), descente douce (72% -> 100%)
           const p = animProgress;
-          const rise = Math.min(1, p / 0.22);
+          const rise = Math.min(1, p / 0.25);
           const fall = Math.min(1, (1 - p) / 0.28);
           const rawEnv = Math.min(rise, fall);
           const env = rawEnv * rawEnv * (3 - 2 * rawEnv);
 
-          // Balancement organique avec leger decalage entre avant-bras et poignet
-          const wavePhase = (p - 0.15) * Math.PI * 5.0;
-          const sway = p > 0.12 ? Math.sin(wavePhase) * env : 0;
-          const wristLag = p > 0.12 ? Math.sin(wavePhase - 0.65) * env : 0;
+          // 2. Balancement naturel gauche-droite de la main
+          const wavePhase = Math.max(0, p - 0.15) * Math.PI * 5.2;
+          const armSwing = Math.sin(wavePhase) * 0.22 * env;
+          const handSwing = Math.sin(wavePhase - 0.55) * 0.28 * env;
 
-          // Epaule qui se souleve naturellement
+          // 3. Epaule droite legerement relevee
           if (bones.rShoulder) {
-            bones.rShoulder.rotation.z = 0.06 - 0.18 * env;
+            bones.rShoulder.rotation.z = 0.06 - 0.12 * env;
           }
 
-          // Bras leve sur le cote et legerement vers l'avant
-          bones.rUpperArm.rotation.z = 1.14 - 1.75 * env;
-          bones.rUpperArm.rotation.x = 0.14 - 0.32 * env;
-          bones.rUpperArm.rotation.y = 0.15 - 0.25 * env;
+          // 4. Bras droit : passe de +1.14 (baisse) a +0.28 (coude ecarte naturellement a ~75 degres)
+          bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.28 * env;
+          bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.28 * env; // avance legerement le coude
+          bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.05 * env;
 
-          // Coude plie vers le haut + balancement fluide
-          bones.rLowerArm.rotation.y = 0.38 + 1.35 * env;
-          bones.rLowerArm.rotation.x = -0.15 - 0.20 * env;
-          bones.rLowerArm.rotation.z = sway * 0.24;
+          // 5. Avant-bras droit : plie le coude vers le haut (rotation.y ~ 1.75 rad = ~100 degres)
+          bones.rLowerArm.rotation.y = 0.38 * (1 - env) + (1.75 + armSwing) * env;
+          bones.rLowerArm.rotation.x = -0.15 * (1 - env);
+          bones.rLowerArm.rotation.z = 0;
 
-          // Poignet souple avec retard naturel
-          bones.rHand.rotation.x = -0.12 + 0.15 * env;
-          bones.rHand.rotation.y = -0.25 + 0.25 * env;
-          bones.rHand.rotation.z = -0.12 + wristLag * 0.30;
+          // 6. Poignet droit : paume tournee vers l'avant + oscillation souple
+          bones.rHand.rotation.x = -0.12 * (1 - env) - 0.15 * env;
+          bones.rHand.rotation.y = -0.25 * (1 - env) + 0.35 * env;
+          bones.rHand.rotation.z = -0.12 * (1 - env) + handSwing;
 
-          // Accompagnement du buste et inclinaison douce de la tete
-          if (bones.spine) bones.spine.rotation.z = -0.02 + 0.04 * env;
-          headZ += -0.09 * env + sway * 0.02;
-          headX += -0.04 * env;
+          // 7. Accompagnement subtil du buste et de la tete
+          if (bones.spine) bones.spine.rotation.z = -0.02 + 0.03 * env;
+          headZ += -0.08 * env + armSwing * 0.08;
           extraJoy = 0.65 * env;
 
-          // Ouverture progressive des doigts (evite l'effet robot)
+          // 8. Ouverture douce des doigts
           if (humRef) {
-            const f1 = 0.25 * (1 - env) + 0.06 * env;
-            const f2 = 0.32 * (1 - env) + 0.08 * env;
-            const f3 = 0.38 * (1 - env) + 0.10 * env;
-            const f4 = 0.45 * (1 - env) + 0.12 * env;
+            const f1 = 0.25 * (1 - env) + 0.05 * env;
+            const f2 = 0.32 * (1 - env) + 0.06 * env;
+            const f3 = 0.38 * (1 - env) + 0.08 * env;
+            const f4 = 0.45 * (1 - env) + 0.10 * env;
             curlFinger(humRef, 'Index', f1, f1 * 1.1, f1 * 0.8);
             curlFinger(humRef, 'Middle', f2, f2 * 1.1, f2 * 0.8);
             curlFinger(humRef, 'Ring', f3, f3 * 1.1, f3 * 0.8);
