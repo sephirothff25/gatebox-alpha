@@ -204,7 +204,6 @@
           const clean = segments.at(currentIdx++);
           if (!clean) { speakNextSegment(); return; }
           const u = new SpeechSynthesisUtterance(clean);
-Utilisez le code avec précaution.
 u.lang = 'fr-FR'; u.rate = 1.02; u.pitch = 1.38; u.volume = 1.0;
 if (chosenVoice) u.voice = chosenVoice;
 u.onstart = () => { isSpeaking = true; };
