@@ -376,7 +376,7 @@ if (s.normalize) {
 s = s.normalize('NFD');
 }
 let out = '';
-const punct = '?!.,;:\'"()[]{}';
+const punct = '?!.,;:'"()[]{}';
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -1084,7 +1084,7 @@ let cleaned = low
 .split('moins').join('-')
 .split(',').join('.');
 let expr = '';
-const allowed = '0123456789+/.-';
+const allowed = '0123456789+*/.-';
 for (let i = 0; i < cleaned.length; i++) {
 const ch = cleaned.charAt(i);
 if (allowed.indexOf(ch) !== -1) expr += ch;
@@ -1094,7 +1094,7 @@ let opIdx = -1;
 let opChar = '';
 for (let i = 1; i < expr.length; i++) {
 const c = expr.charAt(i);
-if (c === '+' || c === '-' || c === '' || c === '/') {
+if (c === '+' || c === '-' || c === '*' || c === '/') {
 opIdx = i;
 opChar = c;
 break;
@@ -1410,14 +1410,14 @@ lastX = null;
 function curlFinger(hum, fingerName, a1, a2, a3) {
 const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal');
 const l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate');
-const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
+const l3 = hum.getNormalizedBoneNode('left
+' + fingerName + 'Distal');
 if (l1) l1.rotation.z = -a1;
 if (l2) l2.rotation.z = -a2;
 if (l3) l3.rotation.z = -a3;
 const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
 const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
-const r3 = hum.getNormalized
-BoneNode('right' + fingerName + 'Distal');
+const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
 if (r1) r1.rotation.z = a1;
 if (r2) r2.rotation.z = a2;
 if (r3) r3.rotation.z = a3;
