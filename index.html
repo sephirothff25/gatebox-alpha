@@ -172,7 +172,6 @@
     let restartTimer = null;
     let interimCommitTimer = null;
     let lastTranscriptCaptured = '';
-    let keepAliveMicStream = null;
     let availableVoices = [];
     let awakeUntil = 0;
 
@@ -184,33 +183,6 @@
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec;
-    }
-
-    // =========================================================
-    // SESSION MICRO PERSISTANTE (EVITE LE VOL DE FOCUS AUDIO)
-    // =========================================================
-    async function ensurePersistentMicSession() {
-      if (keepAliveMicStream) return;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        keepAliveMicStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          },
-          video: false
-        });
-      } catch (e) {}
-    }
-
-    function releasePersistentMicSession() {
-      if (keepAliveMicStream) {
-        try {
-          keepAliveMicStream.getTracks().forEach(t => t.stop());
-        } catch (e) {}
-        keepAliveMicStream = null;
-      }
     }
 
     // =========================================================
@@ -294,39 +266,41 @@
         interimCommitTimer = null;
       }
       lastTranscriptCaptured = '';
-if (recognition) {
-try {
-recognition.onend = null;
-recognition.onerror = null;
-recognition.abort();
-} catch (e) {}
-recognition = null;
-}
-isListening = false;
-}
-function finishSpeaking(keepAwakeAfter) {
-isSpeaking = false;
-if (!keepAwakeAfter) {
-awakeUntil = 0;
-restoreMediaVolume();
-} else {
-duckMediaVolume(10000);
-}
-if (autoStandby) {
-startStandbyMic();
-}
-}
-function splitSentencesSimple(text) {
-const out = [];
-let cur = '';
-for (let i = 0; i < text.length; i++) {
-const ch = text.charAt(i);
-cur += ch;
-if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
-if (cur.trim()) out.push(cur.trim());
-cur = '';
-}
-}
+      if (recognition) {
+        try {
+          recognition.onend = null;
+          recognition.onerror = null;
+          recognition.abort();
+        } catch (e) {}
+        recognition = null;
+      }
+      isListening = false;
+    }
+
+    function finishSpeaking(keepAwakeAfter) {
+      isSpeaking = false;
+      if (!keepAwakeAfter) {
+        awakeUntil = 0;
+        restoreMediaVolume();
+      } else {
+        duckMediaVolume(10000);
+      }
+      if (autoStandby) {
+        startStandbyMic();
+      }
+    }
+
+    function splitSentencesSimple(text) {
+      const out = [];
+      let cur = '';
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charAt(i);
+        cur += ch;
+        if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        }
+      }
 if (cur.trim()) out.push(cur.trim());
 return out.length ? out : [text];
 }
@@ -1237,7 +1211,7 @@ return;
 }
 if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) {
 triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule holographique.");
+speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox.");
 return;
 }
 if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) {
@@ -1262,7 +1236,7 @@ return;
 }
 if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
 triggerAnimation('wave', 2.5);
-speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle.");
+speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
 return;
 }
 if (low.includes('quelle heure') || low === 'heure') {
@@ -1295,7 +1269,6 @@ loadYouTubeApi();
 document.getElementById('btnTest').addEventListener('click', () => {
 autoStandby = true;
 btnAuto.classList.add('active');
-ensurePersistentMicSession();
 triggerAnimation('wave', 2.8);
 speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande.");
 });
@@ -1314,16 +1287,15 @@ processQuestion(txt, false);
 }
 });
 // =========================================================
-// 7. ECOUTE RAPIDE DU MOT-CLE "MIKU" + SESSION PERSISTANTE
+// 7. ECOUTE RAPIDE DU MOT-CLE "MIKU" (3 HYPOTHESES + DIRECT)
 // =========================================================
-async function startStandbyMic() {
+function startStandbyMic() {
 if (isListening || isSpeaking || !autoStandby) return;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) {
 statusEl.textContent = 'Micro non supporte sur ce navigateur';
 return;
 }
-await ensurePersistentMicSession();
 stopSpeechRecognition();
 recognition = new SR();
 recognition.lang = 'fr-FR';
@@ -1411,7 +1383,6 @@ if (autoStandby) {
 startStandbyMic();
 } else {
 stopSpeechRecognition();
-releasePersistentMicSession();
 restoreMediaVolume();
 statusEl.textContent = 'Micro coupe';
 }
