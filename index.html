@@ -376,7 +376,7 @@ if (s.normalize) {
 s = s.normalize('NFD');
 }
 let out = '';
-const punct = '?!.,;:\'"()[]{}';
+const punct = '?!.,;:'"()[]{}';
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -1416,7 +1416,8 @@ if (l2) l2.rotation.z = -a2;
 if (l3) l3.rotation.z = -a3;
 const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
 const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
-const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
+const r3 = hum.getNormalized
+BoneNode('right' + fingerName + 'Distal');
 if (r1) r1.rotation.z = a1;
 if (r2) r2.rotation.z = a2;
 if (r3) r3.rotation.z = a3;
@@ -1615,25 +1616,30 @@ if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
 if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
 if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-// Bras droit : salut naturel ou respiration au repos
+// Bras droit : salut naturel paume de face
 if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
 const env = smoothRaiseEnvelope(animProgress);
 const waveOsc = Math.sin(animProgress * Math.PI * 6);
 if (bones.rShoulder) {
-bones.rShoulder.rotation.z = 0.06 - 0.18 * env;
+bones.rShoulder.rotation.z = 0.06 - 0.16 * env;
 }
-bones.rUpperArm.rotation.z = 1.14 - 1.59 * env;
-bones.rUpperArm.rotation.x = 0.14 - 0.32 * env;
-bones.rUpperArm.rotation.y = 0.15 - 0.25 * env;
-bones.rLowerArm.rotation.y = 0.38 * (1 - env);
+// Bras leve sur le cote, legerement en avant et tourne vers l'exterieur
+bones.rUpperArm.rotation.z = 1.14 - 1.55 * env;
+bones.rUpperArm.rotation.x = 0.14 - 0.22 * env;
+bones.rUpperArm.rotation.y = 0.15 - 0.85 * env;
+// Coude plie vers le haut + supination pour mettre la paume de face
 bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-bones.rLowerArm.rotation.z = (-1.35 + waveOsc * 0.26) * env;
+bones.rLowerArm.rotation.y = 0.38 - 1.65 * env;
+bones.rLowerArm.rotation.z = (-1.15 + waveOsc * 0.25) * env;
+// Poignet droit et souple (paume bien orientee vers l'avant)
 const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
 bones.rHand.rotation.x = -0.12 * (1 - env);
-bones.rHand.rotation.y = -0.25 + 0.35 * env;
+bones.rHand.rotation.y = -0.25 + 0.15 * env;
 bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
+// Inclinaison amicale de la tete et sourire
 headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
 extraJoy = 0.60 * env;
+// Ouverture progressive des doigts de la main droite
 if (humRef) {
 curlRightFingers(humRef, 1 - 0.85 * env);
 }
@@ -1694,9 +1700,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-
-
 
 
 
