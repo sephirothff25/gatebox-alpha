@@ -1410,8 +1410,7 @@ lastX = null;
 function curlFinger(hum, fingerName, a1, a2, a3) {
 const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal');
 const l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate');
-const l3 = hum.getNormalizedBoneNode('left
-' + fingerName + 'Distal');
+const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
 if (l1) l1.rotation.z = -a1;
 if (l2) l2.rotation.z = -a2;
 if (l3) l3.rotation.z = -a3;
@@ -1699,7 +1698,7 @@ window.addEventListener('resize', () => {
 camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
-});
+})
 
 
 
