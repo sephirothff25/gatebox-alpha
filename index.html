@@ -23,6 +23,41 @@
     }
     canvas { display: block; width: 100%; height: 100%; }
 
+    /* HORLOGE HOLOGRAPHIQUE INVERSEE POUR PRISME GATEBOX */
+    #holoClock {
+      position: fixed;
+      bottom: 54px;
+      left: 50%;
+      transform: translateX(-50%) scaleY(-1);
+      z-index: 20;
+      pointer-events: none;
+      text-align: center;
+      color: #7ee8ff;
+      text-shadow: 0 0 12px rgba(0, 217, 255, 0.75);
+      transition: color 0.6s, text-shadow 0.6s, opacity 0.4s;
+      user-select: none;
+    }
+    #holoClockTime {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+    #holoClockDate {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.8px;
+      margin-top: 2px;
+      opacity: 0.9;
+      text-transform: capitalize;
+    }
+    body.night-mode #holoClock {
+      color: #3a75b8;
+      text-shadow: 0 0 8px rgba(30, 80, 160, 0.45);
+      opacity: 0.75;
+    }
+
     #hud {
       position: fixed; top: 8px; left: 8px; right: 8px;
       z-index: 50;
@@ -39,6 +74,7 @@
       font-weight: bold; cursor: pointer;
     }
     button.active { background: #00d9ff; color: #000000; }
+    button.night-active { background: #1c3f7a; color: #b8dcff; border-color: #4d88e5; }
 
     #mediaBar {
       position: fixed; top: 58px; left: 8px;
@@ -91,9 +127,15 @@
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
+    <button id="btnNight" type="button" title="Mode Nuit (Auto 23h-07h / Manuel)">Nuit: Auto</button>
     <button id="btnYtKey" type="button" title="Optionnel : cle API YouTube Data v3">Cle YT</button>
     <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:95px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
+  </div>
+
+  <div id="holoClock">
+    <div id="holoClockTime">00:00</div>
+    <div id="holoClockDate">--</div>
   </div>
 
   <div id="mediaBar">
@@ -137,7 +179,10 @@
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
+    const btnNight = document.getElementById('btnNight');
     const btnYtKey = document.getElementById('btnYtKey');
+    const holoClockTime = document.getElementById('holoClockTime');
+    const holoClockDate = document.getElementById('holoClockDate');
 
     const mediaBar = document.getElementById('mediaBar');
     const ytBox = document.getElementById('ytBox');
@@ -159,6 +204,71 @@
         statusEl.textContent = ytApiKey ? 'Cle API YouTube enregistree' : 'Cle API YouTube effacee';
       }
     });
+
+    // =========================================================
+    // HORLOGE HOLOGRAPHIQUE & GESTION DU MODE NUIT (23h00 - 07h00)
+    // =========================================================
+    // nightPref: 'auto' | 'on' | 'off'
+    let nightPref = localStorage.getItem('miku_night_pref') || 'auto';
+    let isNightMode = false;
+
+    function computeIsNight() {
+      if (nightPref === 'on') return true;
+      if (nightPref === 'off') return false;
+      const h = new Date().getHours();
+      return (h >= 23 || h < 7);
+    }
+
+    function updateNightButtonLabel() {
+      btnNight.classList.remove('active', 'night-active');
+      if (nightPref === 'auto') {
+        btnNight.textContent = isNightMode ? 'Nuit: Auto (ON)' : 'Nuit: Auto';
+        if (isNightMode) btnNight.classList.add('night-active');
+      } else if (nightPref === 'on') {
+        btnNight.textContent = 'Nuit: ON';
+        btnNight.classList.add('night-active');
+      } else {
+        btnNight.textContent = 'Nuit: OFF';
+      }
+    }
+
+    function applyNightState(forceRefresh) {
+      const nextNight = computeIsNight();
+      if (nextNight !== isNightMode || forceRefresh) {
+        isNightMode = nextNight;
+        document.body.classList.toggle('night-mode', isNightMode);
+        updateNightButtonLabel();
+      }
+    }
+
+    function setNightPreference(mode) {
+      nightPref = mode;
+      localStorage.setItem('miku_night_pref', nightPref);
+      applyNightState(true);
+    }
+
+    btnNight.addEventListener('click', () => {
+      if (nightPref === 'auto') setNightPreference('on');
+      else if (nightPref === 'on') setNightPreference('off');
+      else setNightPreference('auto');
+    });
+
+    function updateHoloClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      holoClockTime.textContent = hh + ':' + mm;
+      holoClockDate.textContent = now.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      applyNightState(false);
+    }
+
+    applyNightState(true);
+    updateHoloClock();
+    setInterval(updateHoloClock, 1000);
 
     let isSpeaking = false;
     let isListening = false;
@@ -184,124 +294,114 @@
     function triggerAnimation(name, durationSec = 2.4) {
       currentAnim = name;
       animStartTime = performance.now() / 1000;
-      animDuration = durationSec;
-    }
-
-    // =========================================================
-    // GESTION DU VOLUME (ATTENUATION A 10% SUR MOT-CLE "MIKU")
-    // =========================================================
-    function setMediaVolumePercent(pct) {
-      const clamped = Math.max(0, Math.min(100, pct));
-      try {
-        audioPlayer.volume = clamped / 100;
-      } catch (e) {}
-
-      if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
-        try { ytPlayer.setVolume(clamped); } catch (e) {}
-      }
-    }
-
-    function duckMediaVolume(durationMs = 10000) {
-      isDucked = true;
-      setMediaVolumePercent(10);
-      if (duckRestoreTimer) clearTimeout(duckRestoreTimer);
-      duckRestoreTimer = setTimeout(() => {
-        if (!isSpeaking && Date.now() >= awakeUntil) {
-          restoreMediaVolume();
-        }
-      }, durationMs);
-    }
-
-    function restoreMediaVolume() {
-      isDucked = false;
-      if (duckRestoreTimer) {
-        clearTimeout(duckRestoreTimer);
-        duckRestoreTimer = null;
-      }
-      setMediaVolumePercent(100);
-    }
-
-    // =========================================================
-    // 1. SYNTHESE VOCALE AIGUE & CRISTALLINE
-    // =========================================================
-    function loadVoices() {
-      if (!('speechSynthesis' in window)) return;
-      const all = window.speechSynthesis.getVoices() || [];
-      const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
-      availableVoices = fr.length ? fr : all;
-
-      const prev = voiceSelect.value;
-      voiceSelect.innerHTML = '';
-      if (!availableVoices.length) {
-        const opt = document.createElement('option');
-        opt.value = '-1';
-        opt.textContent = 'Voix Miku';
-        voiceSelect.appendChild(opt);
-        return;
-      }
-      availableVoices.forEach((v, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
-        voiceSelect.appendChild(opt);
-      });
-      if (prev && availableVoices[prev]) {
-        voiceSelect.value = prev;
-      } else {
-        const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
-        if (gIdx >= 0) voiceSelect.value = gIdx;
-      }
-    }
-
-    if ('speechSynthesis' in window) {
-      loadVoices();
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    function stopSpeechRecognition() {
-      if (restartTimer) {
-        clearTimeout(restartTimer);
-        restartTimer = null;
-      }
-      if (interimCommitTimer) {
-        clearTimeout(interimCommitTimer);
-        interimCommitTimer = null;
-      }
-      lastTranscriptCaptured = '';
-      if (recognition) {
-        try {
-          recognition.onend = null;
-          recognition.onerror = null;
-          recognition.abort();
-        } catch (e) {}
-        recognition = null;
-      }
-      isListening = false;
-    }
-
-    function finishSpeaking(keepAwakeAfter) {
-      isSpeaking = false;
-      if (!keepAwakeAfter) {
-        awakeUntil = 0;
-        restoreMediaVolume();
-      } else {
-        duckMediaVolume(10000);
-      }
-      if (autoStandby) {
-        startStandbyMic();
-      }
-    }
-
-    function splitSentencesSimple(text) {
-      const out = [];
-      let cur = '';
-      for (let i = 0; i < text.length; i++) {
-        const ch = text.charAt(i);
-        cur += ch;
-        if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
-          if (cur.trim()) out.push(cur.trim());
-          cur = '';
-        }
+animDuration = durationSec;
+}
+// =========================================================
+// GESTION DU VOLUME (ATTENUATION A 10% SUR MOT-CLE "MIKU")
+// =========================================================
+function setMediaVolumePercent(pct) {
+const clamped = Math.max(0, Math.min(100, pct));
+try {
+audioPlayer.volume = clamped / 100;
+} catch (e) {}
+if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
+try { ytPlayer.setVolume(clamped); } catch (e) {}
+}
+}
+function duckMediaVolume(durationMs = 10000) {
+isDucked = true;
+setMediaVolumePercent(10);
+if (duckRestoreTimer) clearTimeout(duckRestoreTimer);
+duckRestoreTimer = setTimeout(() => {
+if (!isSpeaking && Date.now() >= awakeUntil) {
+restoreMediaVolume();
+}
+}, durationMs);
+}
+function restoreMediaVolume() {
+isDucked = false;
+if (duckRestoreTimer) {
+clearTimeout(duckRestoreTimer);
+duckRestoreTimer = null;
+}
+setMediaVolumePercent(100);
+}
+// =========================================================
+// 1. SYNTHESE VOCALE AIGUE & CRISTALLINE
+// =========================================================
+function loadVoices() {
+if (!('speechSynthesis' in window)) return;
+const all = window.speechSynthesis.getVoices() || [];
+const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
+availableVoices = fr.length ? fr : all;
+const prev = voiceSelect.value;
+voiceSelect.innerHTML = '';
+if (!availableVoices.length) {
+const opt = document.createElement('option');
+opt.value = '-1';
+opt.textContent = 'Voix Miku';
+voiceSelect.appendChild(opt);
+return;
+}
+availableVoices.forEach((v, idx) => {
+const opt = document.createElement('option');
+opt.value = idx;
+opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
+voiceSelect.appendChild(opt);
+});
+if (prev && availableVoices[prev]) {
+voiceSelect.value = prev;
+} else {
+const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
+if (gIdx >= 0) voiceSelect.value = gIdx;
+}
+}
+if ('speechSynthesis' in window) {
+loadVoices();
+window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+function stopSpeechRecognition() {
+if (restartTimer) {
+clearTimeout(restartTimer);
+restartTimer = null;
+}
+if (interimCommitTimer) {
+clearTimeout(interimCommitTimer);
+interimCommitTimer = null;
+}
+lastTranscriptCaptured = '';
+if (recognition) {
+try {
+recognition.onend = null;
+recognition.onerror = null;
+recognition.abort();
+} catch (e) {}
+recognition = null;
+}
+isListening = false;
+}
+function finishSpeaking(keepAwakeAfter) {
+isSpeaking = false;
+if (!keepAwakeAfter) {
+awakeUntil = 0;
+restoreMediaVolume();
+} else {
+duckMediaVolume(10000);
+}
+if (autoStandby) {
+startStandbyMic();
+}
+}
+function splitSentencesSimple(text) {
+const out = [];
+let cur = '';
+for (let i = 0; i < text.length; i++) {
+const ch = text.charAt(i);
+cur += ch;
+if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
+if (cur.trim()) out.push(cur.trim());
+cur = '';
+}
 }
 if (cur.trim()) out.push(cur.trim());
 return out.length ? out : [text];
@@ -336,9 +436,9 @@ const clean = segments[currentIdx++];
 if (!clean) { speakNextSegment(); return; }
 const u = new SpeechSynthesisUtterance(clean);
 u.lang = 'fr-FR';
-u.rate = 1.02;
+u.rate = isNightMode ? 0.96 : 1.02;
 u.pitch = 1.38;
-u.volume = 1.0;
+u.volume = isNightMode ? 0.70 : 1.0;
 if (chosenVoice) u.voice = chosenVoice;
 u.onstart = () => { isSpeaking = true; };
 u.onend = () => {
@@ -973,442 +1073,531 @@ const msg = err && err.message ? err.message : 'erreur';
 speakFrench('Erreur meteo : ' + msg);
 }
 }
+// =========================================================
+// 5. BASE DE CONNAISSANCES WIKIPEDIA (FR) - JSONP SANS CORS
+// =========================================================
+function extractWikiTopic(rawQuery) {
+const stopWords = [
+'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
+'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
+'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
+'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
+];
+return removeStopWords(rawQuery, stopWords);
+}
+function cleanWikiExtract(rawExtract) {
+if (!rawExtract) return '';
+let noParens = '';
+let depth = 0;
+for (let i = 0; i < rawExtract.length; i++) {
+const ch = rawExtract.charAt(i);
+if (ch === '(') { depth++; continue; }
+if (ch === ')') { if (depth > 0) depth--; continue; }
+if (depth === 0) noParens += ch;
+}
+const txt = noParens.split('  ').join(' ').trim();
+const sentences = splitSentencesSimple(txt);
+let summary = sentences.slice(0, 2).join(' ').trim();
+if (summary.length > 340) {
+summary = summary.slice(0, 337) + '...';
+}
+return summary;
+}
+function wikiJsonp(paramsObj) {
+return new Promise((resolve, reject) => {
+const cbName = 'wikiCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+const script = document.createElement('script');
+const timer = setTimeout(() => {
+cleanup();
+reject(new Error('Delai Wikipedia depasse'));
+}, 8000);
+function cleanup() {
+clearTimeout(timer);
+try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+if (script.parentNode) script.parentNode.removeChild(script);
+}
+window[cbName] = function(data) {
+cleanup();
+resolve(data);
+};
+const fullParams = Object.assign({ format: 'json', callback: cbName }, paramsObj);
+script.src = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', fullParams);
+script.onerror = function() {
+cleanup();
+reject(new Error('Connexion Wikipedia impossible'));
+};
+document.head.appendChild(script);
+});
+}
+async function handleWikipedia(rawQuery) {
+triggerAnimation('think', 2.4);
+const topic = extractWikiTopic(rawQuery);
+if (!topic) {
+speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
+return;
+}
+statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
+try {
+const searchData = await wikiJsonp({
+action: 'query',
+list: 'search',
+srsearch: topic,
+srlimit: 1
+});
+const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
+? searchData.query.search
+: [];
+if (!hits.length) {
+triggerAnimation('surprised', 2.0);
+speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
+return;
+}
+const bestTitle = hits[0].title;
+const extractData = await wikiJsonp({
+action: 'query',
+prop: 'extracts',
+exintro: 1,
+explaintext: 1,
+redirects: 1,
+titles: bestTitle
+});
+const pages = (extractData && extractData.query && extractData.query.pages)
+? extractData.query.pages
+: {};
+let rawText = '';
+for (const pageId in pages) {
+if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
+rawText = pages[pageId].extract;
+break;
+}
+}
+const summary = cleanWikiExtract(rawText);
+if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
+speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
+return;
+}
+triggerAnimation('nod', 2.4);
+speakFrench(summary);
+} catch (err) {
+const msg = err && err.message ? err.message : 'erreur';
+speakFrench('Erreur Wikipedia : ' + msg);
+}
+}
+// =========================================================
+    // 6. GESTION DU DIALOGUE ET DES INTENTIONS (AVEC NOM DE L'UTILISATEUR)
     // =========================================================
-    // 5. BASE DE CONNAISSANCES WIKIPEDIA (FR) - JSONP SANS CORS
-    // =========================================================
-    function extractWikiTopic(rawQuery) {
-      const stopWords = [
-        'miku', 'qu', 'est', 'ce', 'que', 'qui', 'etait', 'definition',
-        'explique', 'moi', 'parle', 'de', 'du', 'des', 'le', 'la', 'les',
-        'l', 'un', 'une', 'd', 'wikipedia', 'recherche', 'cherche',
-        'infos', 'information', 'informations', 'sur', 'sais', 'tu', 'connais'
+    let userName = localStorage.getItem('miku_user_name') || '';
+
+    function saveUserName(rawName) {
+      const clean = rawName.trim().split(' ')[0];
+      if (!clean) return '';
+      const formatted = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+      userName = formatted;
+      localStorage.setItem('miku_user_name', userName);
+      return userName;
+    }
+
+    function extractUserNameFromPhrase(rawText) {
+      const lower = normalizePlain(rawText);
+      const prefixes = [
+        'je m appelle ',
+        'mon nom est ',
+        'mon prenom est ',
+        'appelle moi ',
+        'tu peux m appeler ',
+        'moi c est '
       ];
-      return removeStopWords(rawQuery, stopWords);
-    }
-
-    function cleanWikiExtract(rawExtract) {
-      if (!rawExtract) return '';
-      let noParens = '';
-      let depth = 0;
-      for (let i = 0; i < rawExtract.length; i++) {
-        const ch = rawExtract.charAt(i);
-        if (ch === '(') { depth++; continue; }
-        if (ch === ')') { if (depth > 0) depth--; continue; }
-        if (depth === 0) noParens += ch;
-      }
-      const txt = noParens.split('  ').join(' ').trim();
-      const sentences = splitSentencesSimple(txt);
-      let summary = sentences.slice(0, 2).join(' ').trim();
-      if (summary.length > 340) {
-        summary = summary.slice(0, 337) + '...';
-      }
-      return summary;
-    }
-
-    function wikiJsonp(paramsObj) {
-      return new Promise((resolve, reject) => {
-        const cbName = 'wikiCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        const script = document.createElement('script');
-        const timer = setTimeout(() => {
-          cleanup();
-          reject(new Error('Delai Wikipedia depasse'));
-        }, 8000);
-
-        function cleanup() {
-          clearTimeout(timer);
-          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
-
-        window[cbName] = function(data) {
-          cleanup();
-          resolve(data);
-        };
-
-        const fullParams = Object.assign({ format: 'json', callback: cbName }, paramsObj);
-        script.src = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', fullParams);
-        script.onerror = function() {
-          cleanup();
-          reject(new Error('Connexion Wikipedia impossible'));
-        };
-        document.head.appendChild(script);
-      });
-    }
-
-    async function handleWikipedia(rawQuery) {
-      triggerAnimation('think', 2.4);
-      const topic = extractWikiTopic(rawQuery);
-      if (!topic) {
-        speakFrench("Sur quel sujet souhaitez-vous que je fasse une recherche ?");
-        return;
-      }
-      statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
-
-      try {
-        // 1. Recherche du meilleur article correspondant
-        const searchData = await wikiJsonp({
-          action: 'query',
-          list: 'search',
-          srsearch: topic,
-          srlimit: 1
-        });
-
-        const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
-          ? searchData.query.search
-          : [];
-
-        if (!hits.length) {
-          triggerAnimation('surprised', 2.0);
-          speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
-          return;
-        }
-
-        const bestTitle = hits[0].title;
-
-        // 2. Recuperation de l'introduction de l'article
-        const extractData = await wikiJsonp({
-          action: 'query',
-          prop: 'extracts',
-          exintro: 1,
-          explaintext: 1,
-          redirects: 1,
-          titles: bestTitle
-        });
-
-        const pages = (extractData && extractData.query && extractData.query.pages)
-          ? extractData.query.pages
-          : {};
-
-        let rawText = '';
-        for (const pageId in pages) {
-          if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
-            rawText = pages[pageId].extract;
-            break;
+      for (let i = 0; i < prefixes.length; i++) {
+        const idx = lower.indexOf(prefixes[i]);
+        if (idx !== -1) {
+          const rest = lower.slice(idx + prefixes[i].length).trim();
+          const candidate = rest.split(' ')[0];
+          const forbidden = ['miku', 'pas', 'rien', 'comment', 'quoi', 'un', 'une', 'le', 'la'];
+          if (candidate && candidate.length >= 2 && forbidden.indexOf(candidate) === -1) {
+            return saveUserName(candidate);
           }
         }
-
-        const summary = cleanWikiExtract(rawText);
-        if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
-          speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
-          return;
-        }
-
-        triggerAnimation('nod', 2.4);
-        speakFrench(summary);
-      } catch (err) {
-        const msg = err && err.message ? err.message : 'erreur';
-        speakFrench('Erreur Wikipedia : ' + msg);
       }
+      return '';
     }
-// =========================================================
-// 6. MOT-CLE "MIKU" & DIALOGUE LOCAL (SANS EVAL)
-// =========================================================
-const chatReplies = [
-"Je vous ecoute attentivement ! Demandez-moi l'heure, la date, la meteo, Wikipedia, la radio ou une musique.",
-"C'est toujours un plaisir de discuter avec vous dans ma capsule holographique !",
-"Je suis la pour vous tenir compagnie. Que souhaitez-vous savoir ou ecouter ?"
+
+    function pickRandom(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    async function handleConversation(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      const lower = normalizePlain(text);
+      const callName = userName ? (' ' + userName) : '';
+
+      // 0. Memorisation ou rappel du nom de l'utilisateur
+      const detectedName = extractUserNameFromPhrase(text);
+      if (detectedName) {
+        triggerAnimation('happyJump', 2.4);
+        speakFrench("Enchantee " + detectedName + " ! Je m'en souviendrai.");
+        return;
+      }
+
+      if (lower.includes('comment je m appelle') || lower.includes('quel est mon nom') || lower.includes('quel est mon prenom') || lower.includes('tu connais mon nom')) {
+        if (userName) {
+          triggerAnimation('nod', 2.2);
+          speakFrench("Vous vous appelez " + userName + ", bien sur !");
+        } else {
+          triggerAnimation('tiltHead', 2.2);
+          speakFrench("Vous ne m'avez pas encore dit votre prenom. Dites-moi par exemple : je m'appelle Alex.");
+        }
+        return;
+      }
+
+      // 1. Lien YouTube direct
+      if (extractYouTubeId(text)) {
+        await handleMusicCommand(text);
+        return;
+      }
+
+      // 2. Commandes Mode Nuit (vocales ou texte)
+      if (lower.includes('mode nuit') || lower.includes('passe en nuit') || lower.includes('active la nuit') || lower.includes('va dormir')) {
+        setNightPreference('on');
+        triggerAnimation('sleepyStretch', 2.5);
+        speakFrench("Mode nuit active" + callName + ". Je baisse la luminosite et je parle plus doucement.");
+        return;
+      }
+
+      if (lower.includes('mode jour') || lower.includes('desactive le mode nuit') || lower.includes('desactive la nuit') || lower.includes('reveille toi')) {
+        setNightPreference('off');
+        triggerAnimation('happyJump', 2.4);
+        speakFrench("Mode jour active" + callName + " ! Me revoila en pleine forme !");
+        return;
+      }
+
+      if (lower.includes('nuit automatique') || lower.includes('mode auto')) {
+        setNightPreference('auto');
+        triggerAnimation('nod', 2.2);
+        speakFrench("Le mode nuit automatique entre 23 heures et 7 heures est active.");
+        return;
+      }
+
+      // 3. Commandes de controle du lecteur audio/YouTube
+      if (isMusicPlaying && (
+        lower.includes('stop') ||
+        lower.includes('arrete la musique') ||
+        lower.includes('coupe la musique') ||
+        lower.includes('ferme la musique') ||
+        lower.includes('arrete youtube')
+      )) {
+        stopAllMedia();
+        triggerAnimation('nod', 2.0);
+        speakFrench("J'ai arrete la musique" + callName + ".");
+        return;
+      }
+
+      if (isMusicPlaying && (
+        lower.includes('pause') ||
+        lower.includes('mets en pause')
+      )) {
+        pauseAllMedia();
+        triggerAnimation('nod', 1.8);
+        speakFrench("J'ai mis la musique en pause" + callName + ".");
+        return;
+      }
+
+      if (!isMusicPlaying && activeMediaType && (
+        lower.includes('reprends') ||
+        lower.includes('remets la musique') ||
+        lower.includes('continue la musique')
+      )) {
+        resumeAllMedia();
+        triggerAnimation('happyJump', 2.2);
+        speakFrench("Je reprends la lecture" + callName + ".");
+        return;
+      }
+
+      if (activeMediaType === 'youtube' && (
+        lower.includes('suivante') ||
+        lower.includes('musique suivante') ||
+        lower.includes('passe cette musique')
+      )) {
+        playNextYtInQueue();
+        triggerAnimation('nod', 2.0);
+        speakFrench("Je passe a la video suivante" + callName + ".");
+        return;
+      }
+
+      // 4. Lancement musique / YouTube / Radio
+      if (
+        lower.startsWith('joue ') ||
+        lower.startsWith('mets ') ||
+        lower.startsWith('lance ') ||
+        lower.startsWith('ecoute ') ||
+        lower.startsWith('ecouter ') ||
+        lower.includes('joue moi ') ||
+        lower.includes('mets moi ') ||
+        lower.includes('sur youtube') ||
+        lower.includes('la radio') ||
+        lower.includes('une chanson') ||
+        lower.includes('de la musique')
+      ) {
+        await handleMusicCommand(text);
+        return;
+      }
+
+      // 5. Meteo (aujourd'hui, demain, apres-demain)
+      if (
+        lower.includes('meteo') ||
+        lower.includes('prevision') ||
+        lower.includes('quel temps') ||
+        lower.includes('temperature')
+      ) {
+        await handleWeather(text);
+        return;
+      }
+
+      // 6. Heure / Date
+      if (lower.includes('heure')) {
+        const now = new Date();
+        triggerAnimation('nod', 2.0);
+        speakFrench('Il est ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + callName + '.');
+        return;
+      }
+
+      if (lower.includes('quel jour') || lower.includes('date')) {
+        const d = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        triggerAnimation('nod', 2.0);
+        speakFrench('Nous sommes le ' + d + callName + '.');
+        return;
+      }
+
+      // 7. Salutations & discussions courantes
+      if (lower.includes('bonjour') || lower.includes('salut') || lower.includes('coucou') || lower.includes('bonsoir')) {
+        triggerAnimation('wave', 2.6);
+        if (isNightMode) {
+          speakFrench("Bonsoir" + callName + "... Il se fait tard, tout est calme ici.");
+        } else {
+          speakFrench(pickRandom([
+            "Bonjour" + callName + " ! Je suis ravie de vous voir.",
+            "Coucou" + callName + " ! Comment se passe votre journee ?",
+            "Salut" + callName + " ! Que puis-je faire pour vous aujourd'hui ?"
+          ]));
+        }
+        return;
+      }
+
+      if (lower.includes('comment ca va') || lower.includes('ca va') || lower.includes('comment vas tu') || lower.includes('tu vas bien')) {
+        triggerAnimation('happyJump', 2.4);
+        speakFrench(pickRandom([
+          "Je vais super bien" + callName + ", merci de demander ! Et vous ?",
+          "Toujours en pleine forme dans mon cylindre holographique" + callName + " !",
+          "Je me sens pleine d'energie aujourd'hui" + callName + " !"
+        ]));
+        return;
+      }
+
+      if (lower.includes('qui es tu') || lower.includes('tu es qui') || lower.includes('presente toi')) {
+        triggerAnimation('twirl', 2.6);
+        speakFrench("Je suis Hatsune Miku, votre assistante holographique Gatebox" + callName + " ! Je peux discuter avec vous, donner la meteo, lancer de la musique ou chercher des infos sur Wikipedia.");
+        return;
+      }
+
+      if (lower.includes('merci')) {
+        triggerAnimation('bow', 2.2);
+        speakFrench(pickRandom([
+          "Avec grand plaisir" + callName + " !",
+          "De rien" + callName + ", je suis la pour ca !",
+          "Tout le plaisir est pour moi" + callName + " !"
+        ]));
+        return;
+      }
+
+      if (lower.includes('bonne nuit') || lower.includes('au revoir') || lower.includes('a plus') || lower.includes('a bientot')) {
+        triggerAnimation('wave', 2.6);
+        if (lower.includes('bonne nuit')) {
+          setNightPreference('on');
+          speakFrench("Bonne nuit" + callName + " ! Reposez-vous bien, je passe en mode nuit.");
+        } else {
+          speakFrench("A tres bientot" + callName + " ! Je reste juste ici si vous avez besoin de moi.");
+        }
+        return;
+      }
+
+      if (lower.includes('je t aime') || lower.includes('tu es belle') || lower.includes('tu es mignonne')) {
+        triggerAnimation('shyBlush', 2.5);
+        speakFrench(pickRandom([
+          "Oh, merci" + callName + ", ca me touche beaucoup !",
+          "Vous me faites rougir" + callName + " !",
+          "Merci" + callName + ", j'adore passer du temps avec vous !"
+        ]));
+        return;
+      }
+
+      if (lower.includes('blague') || lower.includes('raconte une histoire') || lower.includes('fais moi rire')) {
+        triggerAnimation('happyJump', 2.4);
+        speakFrench(pickRandom([
+          "Pourquoi les plongeurs plongent-ils toujours en arriere ? Parce que sinon ils tombent dans le bateau !",
+          "Que fait une fraise sur un cheval ? Tagada, tagada !",
+          "Quel est le comble pour un electricien ? De ne pas etre au courant !"
+        ]));
+        return;
+      }
+
+      if (lower.includes('danse') || lower.includes('tourne') || lower.includes('fais un tour')) {
+        triggerAnimation('twirl', 2.6);
+        speakFrench("Regardez ca" + callName + " !");
+return;
+}
+// 8. Recherche Wikipedia sur toute question de culture generale
+const wikiTriggers = [
+'qu est ce', 'qui est', 'qui etait', 'definition', 'explique',
+'parle moi de', 'c est quoi', 'wikipedia', 'recherche', 'cherche',
+'sais tu', 'connais tu', 'infos sur'
 ];
-function extractAfterWakeWord(rawText) {
-const wakeVariants = [
-'miku', 'mikou', 'micou', 'miko', 'mickou', 'myku', 'miquou',
-'mickey', 'mickeys', 'nikou', 'nicou', 'mi-cou', 'mi-kou', 'mie'
-];
-const plainFull = normalizePlain(rawText)
-.split('mi cou').join('miku')
-.split('mi kou').join('miku')
-.split('mie coup').join('miku')
-.split('mie cou').join('miku');
-const words = plainFull.split(' ');
-let found = false;
-const keptWords = [];
-for (let i = 0; i < words.length; i++) {
-const w = words[i].trim();
-if (!w) continue;
-if (wakeVariants.indexOf(w) !== -1) {
-found = true;
-} else {
-keptWords.push(w);
-}
-}
-if (!found && Date.now() > awakeUntil) return null;
-return {
-wakeDetected: found,
-command: keptWords.join(' ').trim()
-};
-}
-function tryCalculate(low) {
-let cleaned = low
-.split('combien font').join('')
-.split('calcule').join('')
-.split('fois').join('')
-.split('x').join('')
-.split('plus').join('+')
-.split('moins').join('-')
-.split(',').join('.');
-let expr = '';
-const allowed = '0123456789+*/.-';
-for (let i = 0; i < cleaned.length; i++) {
-const ch = cleaned.charAt(i);
-if (allowed.indexOf(ch) !== -1) expr += ch;
-}
-if (!expr) return null;
-let opIdx = -1;
-let opChar = '';
-for (let i = 1; i < expr.length; i++) {
-const c = expr.charAt(i);
-if (c === '+' || c === '-' || c === '*' || c === '/') {
-opIdx = i;
-opChar = c;
+let isWikiQuery = false;
+for (let i = 0; i < wikiTriggers.length; i++) {
+if (lower.includes(wikiTriggers[i])) {
+isWikiQuery = true;
 break;
 }
 }
-if (opIdx === -1) return null;
-const a = parseFloat(expr.slice(0, opIdx));
-const b = parseFloat(expr.slice(opIdx + 1));
-if (!isFinite(a) || !isFinite(b)) return null;
-let res = NaN;
-if (opChar === '+') res = a + b;
-else if (opChar === '-') res = a - b;
-else if (opChar === '*') res = a * b;
-else if (opChar === '/' && b !== 0) res = a / b;
-if (typeof res === 'number' && isFinite(res)) {
-return 'Cela fait ' + String(Math.round(res * 100) / 100).split('.').join(' virgule ') + '.';
-}
-return null;
-}
-function isWikiQuery(plain) {
-const triggers = [
-'c est quoi', 'qu est ce que', 'qu est ce qu', 'qui est', 'qui etait',
-'definition', 'explique', 'parle moi de', 'parle de', 'wikipedia',
-'recherche', 'cherche', 'infos sur', 'information sur', 'informations sur',
-'que sais tu sur', 'connais tu'
-];
-for (let i = 0; i < triggers.length; i++) {
-if (plain.includes(triggers[i])) return true;
-}
-return false;
-}
-function processQuestion(rawText, fromVoice = false) {
-let q = rawText.trim();
-if (fromVoice) {
-const extracted = extractAfterWakeWord(q);
-if (extracted === null) {
-awakeUntil = 0;
-if (!isSpeaking) restoreMediaVolume();
-statusEl.textContent = 'En veille (dites Miku)...';
+if (isWikiQuery || lower.split(' ').length >= 2) {
+await handleWikipedia(text);
 return;
 }
-duckMediaVolume(10000);
-if (extracted.command === '') {
-awakeUntil = Date.now() + 10000;
-triggerAnimation('wave', 2.4);
-speakFrench("Oui, je vous ecoute !", true);
-return;
+triggerAnimation('tiltHead', 2.2);
+speakFrench("Je vous ecoute" + callName + " ! Demandez-moi la meteo, une musique, ou posez-moi une question.");
 }
-q = extracted.command;
-}
-awakeUntil = 0;
-const low = q.toLowerCase();
-const plain = normalizePlain(q);
-if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) {
-stopAllMedia();
-triggerAnimation('nod', 1.8);
-speakFrench("J'ai arrete la lecture.");
-return;
-}
-if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) {
-pauseAllMedia();
-restoreMediaVolume();
-statusEl.textContent = 'Musique en pause';
-return;
-}
-if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) {
-resumeAllMedia();
-restoreMediaVolume();
-statusEl.textContent = 'Reprise de la lecture';
-return;
-}
-if (plain === 'suivant' || plain === 'morceau suivant' || plain === 'video suivante') {
-if (activeMediaType === 'youtube') {
-playNextYtInQueue();
-}
-restoreMediaVolume();
-return;
-}
-if (extractYouTubeId(q) || plain.startsWith('joue ') || plain.startsWith('mets ') || plain.startsWith('lance ') || plain.startsWith('ecoute ') || plain.includes('youtube') || plain.includes('chanson') || plain.includes('musique') || plain.includes('radio')) {
-handleMusicCommand(q);
-return;
-}
-if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('quel temps')) {
-handleWeather(q);
-return;
-}
-if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) {
-triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox.");
-return;
-}
-if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) {
-triggerAnimation('winkCheer', 2.4);
-speakFrench("Oh, merci beaucoup ! Vous me rendez vraiment heureuse.");
-return;
-}
-if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) {
-triggerAnimation('bow', 2.2);
-speakFrench("Avec grand plaisir !");
-return;
-}
-if (low.includes('bonne nuit') || low.includes('dors bien')) {
-triggerAnimation('wave', 2.6);
-speakFrench("Bonne nuit, faites de beaux reves ! Je veille sur vous.");
-return;
-}
-if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va') || low.includes('\u00e7a va')) {
-triggerAnimation('happyJump', 2.3);
-speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?");
-return;
-}
-if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
-triggerAnimation('handsOnHips', 2.6);
-speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
-return;
-}
-if (low.includes('quelle heure') || low === 'heure') {
-triggerAnimation('nod', 1.8);
-const now = new Date();
-speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.');
-return;
-}
-if (low.includes('quel jour') || low.includes('quelle date') || low === 'date') {
-triggerAnimation('nod', 1.8);
-const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-speakFrench('Nous sommes le ' + dateStr + '.');
-return;
-}
-const calcReply = tryCalculate(low);
-if (calcReply) {
-triggerAnimation('think', 2.2);
-speakFrench(calcReply);
-return;
-}
-if (isWikiQuery(plain)) {
-handleWikipedia(q);
-return;
-}
-triggerAnimation('handsOnHips', 2.4);
-const reply = chatReplies[Math.floor(Math.random() * chatReplies.length)];
-speakFrench(reply);
-}
-loadYouTubeApi();
-document.getElementById('btnTest').addEventListener('click', () => {
-autoStandby = true;
-btnAuto.classList.add('active');
-triggerAnimation('wave', 2.8);
-speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande.");
-});
-document.getElementById('btnSay').addEventListener('click', () => {
-const txt = sayInput.value.trim();
-if (!txt) return;
-sayInput.value = '';
-processQuestion(txt, false);
-});
-sayInput.addEventListener('keydown', (e) => {
-if (e.key === 'Enter') {
-const txt = sayInput.value.trim();
-if (!txt) return;
-sayInput.value = '';
-processQuestion(txt, false);
-}
-});
 // =========================================================
-// 7. ECOUTE RAPIDE DU MOT-CLE "MIKU" (3 HYPOTHESES + DIRECT)
+// 7. VEILLE VOCALE CONTINUE + DETECTION MOT-CLE "MIKU" (SON -90%)
 // =========================================================
 function startStandbyMic() {
-if (isListening || isSpeaking || !autoStandby) return;
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) {
-statusEl.textContent = 'Micro non supporte sur ce navigateur';
+if (isSpeaking) return;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRec) {
+statusEl.textContent = 'Micro vocal non supporte sur ce navigateur';
 return;
 }
+if (isListening) return;
+try {
 stopSpeechRecognition();
-recognition = new SR();
+recognition = new SpeechRec();
 recognition.lang = 'fr-FR';
-recognition.continuous = true;
+recognition.continuous = false;
 recognition.interimResults = true;
-recognition.maxAlternatives = 3;
 recognition.onstart = () => {
 isListening = true;
-statusEl.textContent = Date.now() < awakeUntil
-? 'Miku vous ecoute (son a 10%)...'
-: 'En veille (dites Miku)...';
-};
-recognition.onresult = (e) => {
-const last = e.results.length - 1;
-const resultList = e.results[last];
-if (!resultList) return;
-let bestTranscript = resultList[0] ? resultList[0].transcript : '';
-for (let a = 0; a < resultList.length; a++) {
-const cand = resultList[a].transcript || '';
-const normCand = normalizePlain(cand);
-if (
-normCand.includes('miku') || normCand.includes('mikou') ||
-normCand.includes('micou') || normCand.includes('miko') ||
-normCand.includes('mickey') || normCand.includes('mi cou')
-) {
-bestTranscript = cand;
-duckMediaVolume(10000);
-break;
-}
-}
-if (!bestTranscript) return;
-lastTranscriptCaptured = bestTranscript;
-statusEl.textContent = 'Micro : ' + bestTranscript;
-if (interimCommitTimer) clearTimeout(interimCommitTimer);
-if (resultList.isFinal) {
 lastTranscriptCaptured = '';
-processQuestion(bestTranscript, true);
+document.getElementById('btnMic').classList.add('active');
+if (!isSpeaking) {
+if (isNightMode) {
+statusEl.textContent = 'Mode nuit actif (23h-07h) - Veille silencieuse...';
+} else if (isMusicPlaying) {
+statusEl.textContent = Date.now() < awakeUntil
+? 'Musique a 10% - Je vous ecoute...'
+: 'Musique en cours - Dites "Miku"...';
 } else {
+statusEl.textContent = Date.now() < awakeUntil
+? 'Je vous ecoute...'
+: 'Veille active : dites "Miku"...';
+}
+}
+};
+recognition.onresult = (event) => {
+let finalTranscript = '';
+let interimTranscript = '';
+for (let i = event.resultIndex; i < event.results.length; i++) {
+const res = event.results[i];
+if (res.isFinal) {
+finalTranscript += res[0].transcript;
+} else {
+interimTranscript += res[0].transcript;
+}
+}
+const combinedRaw = (finalTranscript || interimTranscript).trim();
+if (!combinedRaw) return;
+lastTranscriptCaptured = combinedRaw;
+const normHeard = normalizePlain(combinedRaw);
+if (normHeard.includes('miku') || normHeard.includes('mikou')) {
+awakeUntil = Date.now() + 12000;
+if (!isDucked) {
+duckMediaVolume(12000);
+}
+}
+if (finalTranscript.trim()) {
+if (interimCommitTimer) {
+clearTimeout(interimCommitTimer);
+interimCommitTimer = null;
+}
+processRecognizedSpeech(finalTranscript.trim());
+} else {
+statusEl.textContent = 'Entendu : ' + combinedRaw + '...';
+if (interimCommitTimer) clearTimeout(interimCommitTimer);
 interimCommitTimer = setTimeout(() => {
 if (lastTranscriptCaptured && !isSpeaking) {
-const toRun = lastTranscriptCaptured;
+const toProcess = lastTranscriptCaptured;
 lastTranscriptCaptured = '';
-try { recognition.stop(); } catch (err) {}
-processQuestion(toRun, true);
+try { recognition.abort(); } catch (e) {}
+processRecognizedSpeech(toProcess);
 }
-}, 1100);
+}, 1300);
 }
 };
-recognition.onerror = (ev) => {
+recognition.onerror = (e) => {
 isListening = false;
-const code = ev ? ev.error : '';
-if (code === 'not-allowed') {
+document.getElementById('btnMic').classList.remove('active');
+if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
 autoStandby = false;
 btnAuto.classList.remove('active');
-statusEl.textContent = "Autorisez le micro puis activez Veille Miku";
+statusEl.textContent = 'Micro bloque (verifiez HTTPS ou permissions)';
 }
 };
 recognition.onend = () => {
 isListening = false;
+document.getElementById('btnMic').classList.remove('active');
 if (autoStandby && !isSpeaking) {
-restartTimer = setTimeout(startStandbyMic, 250);
+restartTimer = setTimeout(startStandbyMic, 350);
 }
 };
-try {
 recognition.start();
-} catch (e) {
+} catch (err) {
 isListening = false;
 }
 }
-document.getElementById('btnMic').addEventListener('click', () => {
+function processRecognizedSpeech(transcript) {
+const lower = normalizePlain(transcript);
+const isAwake = Date.now() < awakeUntil;
+if (!lower.includes('miku') && !lower.includes('mikou') && !isAwake) {
+statusEl.textContent = isMusicPlaying
+? 'Musique en cours (dites "Miku" pour parler)'
+: 'Ignore (dites "Miku") : ' + transcript;
+return;
+}
+awakeUntil = 0;
+let cleaned = transcript;
+const wakeVariants = ['Miku', 'miku', 'MIKU', 'Mikou', 'mikou', 'MIKOU'];
+for (let i = 0; i < wakeVariants.length; i++) {
+cleaned = cleaned.split(wakeVariants[i]).join(' ');
+}
+cleaned = cleaned.replace(/^[\s,.:;!?-]+/, '').trim();
+if (!cleaned) {
 awakeUntil = Date.now() + 10000;
 duckMediaVolume(10000);
-if (!isListening) {
-autoStandby = true;
-btnAuto.classList.add('active');
-startStandbyMic();
+triggerAnimation('wave', 2.2);
+speakFrench("Oui, je vous ecoute ?", true);
 } else {
-statusEl.textContent = 'Miku vous ecoute (son a 10%)...';
+handleConversation(cleaned);
 }
+}
+// =========================================================
+// 8. EVENEMENTS INTERFACE & CLAVIER
+// =========================================================
+document.getElementById('btnTest').addEventListener('click', () => {
+triggerAnimation('happyJump', 2.4);
+speakFrench("Bonjour ! Je suis Hatsune Miku. La synthese vocale fonctionne parfaitement.");
+});
+document.getElementById('btnMic').addEventListener('click', () => {
+awakeUntil = Date.now() + 12000;
+if (isMusicPlaying) duckMediaVolume(12000);
+startStandbyMic();
 });
 btnAuto.addEventListener('click', () => {
 autoStandby = !autoStandby;
@@ -1417,561 +1606,406 @@ if (autoStandby) {
 startStandbyMic();
 } else {
 stopSpeechRecognition();
-restoreMediaVolume();
-statusEl.textContent = 'Micro coupe';
+statusEl.textContent = 'Veille vocale desactivee';
 }
 });
-// =========================================================
-// 8. SCENE 3D VRM & ANIMATIONS CORPORELLES / FACIALES / VEILLE
-// =========================================================
-const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
-const VrmNs = window.THREE_VRM || THREE;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 0.72, 3.30);
-camera.lookAt(0, 0.68, 0);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(1);
-renderer.outputEncoding = THREE.sRGBEncoding;
-stage.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-dirLight.position.set(1, 2.5, 2);
-scene.add(dirLight);
-const ringInner = new THREE.Mesh(
-new THREE.RingGeometry(0.34, 0.37, 64),
-new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
-);
-ringInner.rotation.x = -Math.PI / 2;
-ringInner.position.y = 0.005;
-scene.add(ringInner);
-const ringOuter = new THREE.Mesh(
-new THREE.RingGeometry(0.43, 0.45, 64),
-new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
-);
-ringOuter.rotation.x = -Math.PI / 2;
-ringOuter.position.y = 0.003;
-scene.add(ringOuter);
-let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
-renderer.domElement.addEventListener('touchstart', (e) => {
-if (e.touches.length === 1) {
-lastX = e.touches[0].clientX;
-touchMoved = false;
-}
-if (autoStandby && !isListening && !isSpeaking) {
-startStandbyMic();
+document.getElementById('btnSay').addEventListener('click', () => {
+const txt = sayInput.value.trim();
+if (txt) {
+handleConversation(txt);
+sayInput.value = '';
 }
 });
-renderer.domElement.addEventListener('touchmove', (e) => {
-if (e.touches.length === 1 && lastX !== null) {
-const dx = e.touches[0].clientX - lastX;
-if (Math.abs(dx) > 4) touchMoved = true;
-userYaw += dx * 0.012;
-lastX = e.touches[0].clientX;
+sayInput.addEventListener('keydown', (e) => {
+if (e.key === 'Enter') {
+const txt = sayInput.value.trim();
+if (txt) {
+handleConversation(txt);
+sayInput.value = '';
+}
 }
 });
-renderer.domElement.addEventListener('touchend', () => {
+let lastTap = 0;
+document.body.addEventListener('touchend', (e) => {
+if (e.target.closest('#hud') || e.target.closest('#mediaBar')) return;
 const now = Date.now();
-if (!touchMoved) {
-if (now - lastTap < 320) {
-const isClean = document.body.classList.toggle('fullscreen-clean');
-if (isClean && document.documentElement.requestFullscreen) {
-document.documentElement.requestFullscreen().catch(() => {});
-} else if (!isClean && document.fullscreenElement) {
-document.exitFullscreen().catch(() => {});
-}
-} else {
-const tapAnims = ['wave', 'happyJump', 'winkCheer', 'handsOnHips', 'bow'];
-const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
-triggerAnimation(pick, 2.4);
-}
+if (now - lastTap < 300) {
+document.body.classList.toggle('fullscreen-clean');
 }
 lastTap = now;
-lastX = null;
 });
-function curlFinger(hum, fingerName, a1, a2, a3) {
-const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal');
-const l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate');
-const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
-if (l1) l1.rotation.z = -a1;
-if (l2) l2.rotation.z = -a2;
-if (l3) l3.rotation.z = -a3;
-const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
-const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
-const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
-if (r1) r1.rotation.z = a1;
-if (r2) r2.rotation.z = a2;
-if (r3) r3.rotation.z = a3;
+document.body.addEventListener('dblclick', (e) => {
+if (e.target.closest('#hud') || e.target.closest('#mediaBar')) return;
+document.body.classList.toggle('fullscreen-clean');
+});
+// =========================================================
+// 9. SCENE 3D THREE.JS + CHARGEMENT MIKU.VRM
+// =========================================================
+if (typeof THREE === 'undefined') {
+statusEl.textContent = 'Erreur : three.min.js non charge';
+throw new Error('THREE manquant');
 }
-function relaxAllFingers(hum) {
-curlFinger(hum, 'Index', 0.25, 0.30, 0.20);
-curlFinger(hum, 'Middle', 0.32, 0.38, 0.25);
-curlFinger(hum, 'Ring', 0.38, 0.44, 0.30);
-curlFinger(hum, 'Little', 0.45, 0.50, 0.35);
-const lThumbM = hum.getNormalizedBoneNode('leftThumbMetacarpal');
-const lThumb1 = hum.getNormalizedBoneNode('leftThumbProximal');
-const lThumb2 = hum.getNormalizedBoneNode('leftThumbIntermediate');
-const rThumbM = hum.getNormalizedBoneNode('rightThumbMetacarpal');
-const rThumb1 = hum.getNormalizedBoneNode('rightThumbProximal');
-const rThumb2 = hum.getNormalizedBoneNode('rightThumbIntermediate');
-if (lThumbM) { lThumbM.rotation.x = 0.20; lThumbM.rotation.y = 0.15; }
-if (lThumb1) { lThumb1.rotation.x = 0.20; lThumb1.rotation.y = 0.20; lThumb1.rotation.z = 0.12; }
-if (lThumb2) { lThumb2.rotation.y = 0.22; }
-if (rThumbM) { rThumbM.rotation.x = 0.20; rThumbM.rotation.y = -0.15; }
-if (rThumb1) { rThumb1.rotation.x = 0.20; rThumb1.rotation.y = -0.20; rThumb1.rotation.z = -0.12; }
-if (rThumb2) { rThumb2.rotation.y = -0.22; }
-}
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 20);
+camera.position.set(0, 1.0, 3.2);
+camera.lookAt(0, 0.9, 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+stage.appendChild(renderer.domElement);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xeefaff, 0.95);
+dirLight.position.set(1.5, 2.5, 2.5);
+scene.add(dirLight);
+const ringGeo = new THREE.RingGeometry(0.45, 0.49, 64);
+const ringMat = new THREE.MeshBasicMaterial({
+color: 0x00d9ff,
+side: THREE.DoubleSide,
+transparent: true,
+opacity: 0.75
+});
+const holoRing = new THREE.Mesh(ringGeo, ringMat);
+holoRing.rotation.x = -Math.PI / 2;
+scene.add(holoRing);
 let currentVrm = null;
-let bones = {};
-let humRef = null;
-statusEl.textContent = 'Chargement de Miku...';
-const loader = new GLTFLoaderCtor();
-loader.register((parser) => new VrmNs.VRMLoaderPlugin(parser));
-function applyRestPose() {
-if (!humRef) return;
-if (bones.hips) {
-bones.hips.rotation.z = 0.025;
-bones.hips.rotation.y = 0;
-bones.hips.rotation.x = 0;
+const bones = {};
+function getBone(vrm, name) {
+if (!vrm || !vrm.humanoid) return null;
+if (typeof vrm.humanoid.getNormalizedBoneNode === 'function') {
+const n = vrm.humanoid.getNormalizedBoneNode(name);
+if (n) return n;
 }
-if (bones.spine) {
-bones.spine.rotation.z = -0.02;
-bones.spine.rotation.x = 0;
-bones.spine.rotation.y = 0;
+if (typeof vrm.humanoid.getBoneNode === 'function') {
+const schema = (THREE.VRMSchema && THREE.VRMSchema.HumanoidBoneName)
+? THREE.VRMSchema.HumanoidBoneName[name]
+: name;
+return vrm.humanoid.getBoneNode(schema);
 }
-if (bones.chest) {
-bones.chest.rotation.x = 0;
-bones.chest.rotation.z = 0;
-bones.chest.rotation.y = 0;
+return null;
 }
-if (bones.neck) {
-bones.neck.rotation.x = 0;
-bones.neck.rotation.y = 0;
-bones.neck.rotation.z = 0;
+function setVrmExpr(vrm, name, val) {
+if (!vrm) return;
+if (vrm.expressionManager && typeof vrm.expressionManager.setValue === 'function') {
+vrm.expressionManager.setValue(name, val);
+return;
 }
-if (bones.lShoulder) { bones.lShoulder.rotation.z = -0.06; bones.lShoulder.rotation.y = 0; }
-if (bones.rShoulder) { bones.rShoulder.rotation.z = 0.06; bones.rShoulder.rotation.y = 0; }
-if (bones.lUpperArm) {
-bones.lUpperArm.rotation.z = -1.14;
-bones.lUpperArm.rotation.x = 0.14;
-bones.lUpperArm.rotation.y = -0.15;
-}
-if (bones.rUpperArm) {
-bones.rUpperArm.rotation.z = 1.14;
-bones.rUpperArm.rotation.x = 0.14;
-bones.rUpperArm.rotation.y = 0.15;
-}
-if (bones.lLowerArm) {
-bones.lLowerArm.rotation.y = -0.38;
-bones.lLowerArm.rotation.x = -0.15;
-bones.lLowerArm.rotation.z = 0;
-}
-if (bones.rLowerArm) {
-bones.rLowerArm.rotation.y = 0.38;
-bones.rLowerArm.rotation.x = -0.15;
-bones.rLowerArm.rotation.z = 0;
-}
-if (bones.lHand) {
-bones.lHand.rotation.x = -0.12;
-bones.lHand.rotation.y = 0.25;
-bones.lHand.rotation.z = 0.12;
-}
-if (bones.rHand) {
-bones.rHand.rotation.x = -0.12;
-bones.rHand.rotation.y = -0.25;
-bones.rHand.rotation.z = -0.12;
-}
-relaxAllFingers(humRef);
-}
-function onAvatarLoaded(gltf) {
-const vrm = gltf.userData.vrm;
-if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
-VrmNs.VRMUtils.rotateVRM0(vrm);
-}
-const hum = vrm ? vrm.humanoid : null;
-humRef = hum;
-if (hum) {
-bones = {
-hips: hum.getNormalizedBoneNode('hips'),
-spine: hum.getNormalizedBoneNode('spine'),
-chest: hum.getNormalizedBoneNode('chest'),
-neck: hum.getNormalizedBoneNode('neck'),
-head: hum.getNormalizedBoneNode('head'),
-lShoulder: hum.getNormalizedBoneNode('leftShoulder'),
-rShoulder: hum.getNormalizedBoneNode('rightShoulder'),
-lUpperArm: hum.getNormalizedBoneNode('leftUpperArm'),
-rUpperArm: hum.getNormalizedBoneNode('rightUpperArm'),
-lLowerArm: hum.getNormalizedBoneNode('leftLowerArm'),
-rLowerArm: hum.getNormalizedBoneNode('rightLowerArm'),
-lHand: hum.getNormalizedBoneNode('leftHand'),
-rHand: hum.getNormalizedBoneNode('rightHand')
+if (vrm.blendShapeProxy && typeof vrm.blendShapeProxy.setValue === 'function') {
+const map = {
+aa: 'a', ih: 'i', ou: 'u', ee: 'e', oh: 'o',
+blink: 'blink', happy: 'joy', angry: 'angry', sad: 'sorrow', surprised: 'fun'
 };
-applyRestPose();
+const preset = map[name] || name;
+vrm.blendShapeProxy.setValue(preset, val);
 }
-if (vrm && vrm.lookAt) {
-vrm.lookAt.target = camera;
 }
-if (vrm && vrm.scene) {
-vrm.scene.scale.setScalar(0.80);
-scene.add(vrm.scene);
-}
-currentVrm = vrm;
-nextIdleAnimTime = 7.0;
-triggerAnimation('wave', 2.6);
-startStandbyMic();
-}
+const loader = new THREE.GLTFLoader();
+if (THREE.VRM && typeof THREE.VRM.from === 'function') {
+statusEl.textContent = 'Chargement de miku.vrm...';
 loader.load(
-'avatar.vrm',
-onAvatarLoaded,
-(progress) => {
-if (progress.total > 0) {
-const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-statusEl.textContent = 'Chargement Miku : ' + pct + ' %';
+'miku.vrm',
+async (gltf) => {
+try {
+const vrm = await THREE.VRM.from(gltf);
+currentVrm = vrm;
+scene.add(vrm.scene);
+const box = new THREE.Box3().setFromObject(vrm.scene);
+const size = new THREE.Vector3();
+box.getSize(size);
+if (size.y > 0.1) {
+const scale = 1.65 / size.y;
+vrm.scene.scale.setScalar(scale);
+}
+const box2 = new THREE.Box3().setFromObject(vrm.scene);
+const center2 = new THREE.Vector3();
+box2.getCenter(center2);
+vrm.scene.position.set(-center2.x, -box2.min.y, -center2.z);
+const boneNames = [
+'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+'leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg'
+];
+boneNames.forEach(n => { bones[n] = getBone(vrm, n); });
+statusEl.textContent = 'Miku prete ! Activation du micro...';
+if (autoStandby) startStandbyMic();
+} catch (e) {
+statusEl.textContent = 'Erreur VRM : ' + e.message;
+}
+},
+(xhr) => {
+if (xhr.total > 0) {
+const pct = Math.round((xhr.loaded / xhr.total) * 100);
+statusEl.textContent = 'Chargement miku.vrm : ' + pct + '%';
 }
 },
 () => {
-loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
-statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
-});
+statusEl.textContent = 'Impossible de charger miku.vrm';
 }
 );
-function setVrm(vrm, name1, name0, value) {
-if (vrm.expressionManager) {
-vrm.expressionManager.setValue(name1, value);
-} else if (vrm.blendShapeProxy) {
-vrm.blendShapeProxy.setValue(name0, value);
 }
-}
-function smoothEnvelope(p, riseRatio = 0.25, fallRatio = 0.28) {
-const rise = Math.min(1, p / riseRatio);
-const fall = Math.min(1, (1 - p) / fallRatio);
-const raw = Math.min(rise, fall);
-return raw * raw * (3 - 2 * raw);
-}
+// =========================================================
+// 10. ANIMATIONS NATURELLES, MODE NUIT & BOUCLE DE RENDU
+// =========================================================
 const clock = new THREE.Clock();
-let nextBlinkTime = 2.0;
+let blinkTimer = 3.0;
+let isBlinking = false;
+const IDLE_ANIMS = ['lookAround', 'tiltHead', 'stretchArms', 'swayDance', 'breatheDeep'];
+function resetPose(t) {
+const slowFactor = isNightMode ? 0.55 : 1.0;
+const swayAmp = isNightMode ? 0.008 : 0.015;
+const headSway = isNightMode ? 0.018 : 0.035;
+if (bones.hips) {
+bones.hips.position.y = Math.sin(t * 1.8 * slowFactor) * 0.008;
+bones.hips.rotation.set(0, Math.sin(t * 0.8 * slowFactor) * swayAmp, 0);
+}
+if (bones.spine) {
+bones.spine.rotation.set(
+(isNightMode ? 0.03 : 0) + Math.sin(t * 1.8 * slowFactor) * 0.015,
+0,
+Math.sin(t * 0.9 * slowFactor) * 0.01
+);
+}
+if (bones.chest) {
+bones.chest.rotation.set(Math.sin(t * 1.8 * slowFactor) * 0.018, 0, 0);
+}
+if (bones.neck) {
+bones.neck.rotation.set(isNightMode ? 0.05 : 0, 0, 0);
+}
+if (bones.head) {
+bones.head.rotation.set(
+(isNightMode ? 0.06 : 0) + Math.sin(t * 1.2 * slowFactor) * 0.025,
+Math.sin(t * 0.7 * slowFactor) * headSway,
+Math.sin(t * 0.5 * slowFactor) * (isNightMode ? 0.012 : 0.02)
+);
+}
+if (bones.leftShoulder) bones.leftShoulder.rotation.set(0, 0, 0);
+if (bones.rightShoulder) bones.rightShoulder.rotation.set(0, 0, 0);
+if (bones.leftUpperArm) {
+bones.leftUpperArm.rotation.set(0.05, 0, 1.18 + Math.sin(t * 1.8 * slowFactor) * 0.025);
+}
+if (bones.rightUpperArm) {
+bones.rightUpperArm.rotation.set(0.05, 0, -1.18 - Math.sin(t * 1.8 * slowFactor) * 0.025);
+}
+if (bones.leftLowerArm) {
+bones.leftLowerArm.rotation.set(0, -0.15, 0.12);
+}
+if (bones.rightLowerArm) {
+bones.rightLowerArm.rotation.set(0, 0.15, -0.12);
+}
+if (bones.leftHand) bones.leftHand.rotation.set(0, 0, 0);
+if (bones.rightHand) bones.rightHand.rotation.set(0, 0, 0);
+if (bones.leftUpperLeg) bones.leftUpperLeg.rotation.set(0, 0, 0);
+if (bones.rightUpperLeg) bones.rightUpperLeg.rotation.set(0, 0, 0);
+if (bones.leftLowerLeg) bones.leftLowerLeg.rotation.set(0, 0, 0);
+if (bones.rightLowerLeg) bones.rightLowerLeg.rotation.set(0, 0, 0);
+}
+function applyExpressiveAnimation(t, nowSec) {
+if (!currentAnim) return;
+const elapsed = nowSec - animStartTime;
+if (elapsed >= animDuration) {
+currentAnim = null;
+setVrmExpr(currentVrm, 'happy', 0);
+setVrmExpr(currentVrm, 'surprised', 0);
+return;
+}
+const p = elapsed / animDuration;
+const env = Math.sin(p * Math.PI);
+if (currentAnim === 'wave') {
+setVrmExpr(currentVrm, 'happy', env * 0.85);
+if (bones.rightUpperArm) {
+bones.rightUpperArm.rotation.z = -1.18 + env * 2.35;
+bones.rightUpperArm.rotation.x = -0.15 * env;
+}
+if (bones.rightLowerArm) {
+bones.rightLowerArm.rotation.z = -0.12 - env * 0.75 + Math.sin(elapsed * 12) * 0.32 * env;
+}
+if (bones.head) {
+bones.head.rotation.z = 0.12 * env;
+}
+} else if (currentAnim === 'happyJump') {
+setVrmExpr(currentVrm, 'happy', env * 0.95);
+const bounce = Math.abs(Math.sin(p * Math.PI * 3));
+if (bones.hips) {
+bones.hips.position.y += bounce * 0.065;
+}
+if (bones.leftUpperArm) bones.leftUpperArm.rotation.z = 1.18 - env * 0.85;
+if (bones.rightUpperArm) bones.rightUpperArm.rotation.z = -1.18 + env * 0.85;
+if (bones.leftLowerArm) bones.leftLowerArm.rotation.z = 0.12 + env * 0.55;
+if (bones.rightLowerArm) bones.rightLowerArm.rotation.z = -0.12 - env * 0.55;
+} else if (currentAnim === 'nod') {
+setVrmExpr(currentVrm, 'happy', env * 0.5);
+const nodWave = Math.sin(p * Math.PI * 4) * env;
+if (bones.head) {
+bones.head.rotation.x += nodWave * 0.22;
+}
+if (bones.neck) {
+bones.neck.rotation.x += nodWave * 0.08;
+}
+} else if (currentAnim === 'think') {
+if (bones.head) {
+bones.head.rotation.x = -0.10 * env;
+bones.head.rotation.y = 0.16 * env;
+bones.head.rotation.z = -0.14 * env;
+}
+if (bones.rightUpperArm) {
+bones.rightUpperArm.rotation.z = -1.18 + env * 0.95;
+bones.rightUpperArm.rotation.x = -0.55 * env;
+}
+if (bones.rightLowerArm) {
+bones.rightLowerArm.rotation.y = 0.15 + env * 1.35;
+bones.rightLowerArm.rotation.z = -0.12 - env * 0.65;
+}
+} else if (currentAnim === 'twirl') {
+setVrmExpr(currentVrm, 'happy', env * 0.9);
+if (bones.hips) {
+bones.hips.rotation.y = p * Math.PI * 2;
+}
+if (bones.leftUpperArm) bones.leftUpperArm.rotation.z = 1.18 - env * 0.7;
+if (bones.rightUpperArm) bones.rightUpperArm.rotation.z = -1.18 + env * 0.7;
+} else if (currentAnim === 'bow') {
+setVrmExpr(currentVrm, 'happy', env * 0.7);
+if (bones.spine) bones.spine.rotation.x = 0.26 * env;
+if (bones.chest) bones.chest.rotation.x = 0.18 * env;
+if (bones.head) bones.head.rotation.x = 0.15 * env;
+} else if (currentAnim === 'shyBlush') {
+setVrmExpr(currentVrm, 'happy', env * 0.85);
+if (bones.head) {
+bones.head.rotation.x = 0.14 * env;
+bones.head.rotation.z = 0.15 * env;
+}
+if (bones.leftUpperArm) {
+bones.leftUpperArm.rotation.x = -0.35 * env;
+bones.leftUpperArm.rotation.z = 1.18 - env * 0.35;
+}
+if (bones.rightUpperArm) {
+bones.rightUpperArm.rotation.x = -0.35 * env;
+bones.rightUpperArm.rotation.z = -1.18 + env * 0.35;
+}
+} else if (currentAnim === 'surprised') {
+setVrmExpr(currentVrm, 'surprised', env * 0.9);
+if (bones.spine) bones.spine.rotation.x = -0.12 * env;
+if (bones.leftUpperArm) bones.leftUpperArm.rotation.z = 1.18 - env * 0.45;
+if (bones.rightUpperArm) bones.rightUpperArm.rotation.z = -1.18 + env * 0.45;
+} else if (currentAnim === 'lookAround') {
+const lookWave = Math.sin(p * Math.PI * 2) * env;
+if (bones.head) {
+bones.head.rotation.y = lookWave * 0.32;
+bones.head.rotation.z = lookWave * 0.08;
+}
+if (bones.neck) {
+bones.neck.rotation.y = lookWave * 0.12;
+}
+} else if (currentAnim === 'tiltHead') {
+if (bones.head) {
+bones.head.rotation.z = 0.22 * env;
+bones.head.rotation.x = 0.06 * env;
+}
+} else if (currentAnim === 'stretchArms') {
+setVrmExpr(currentVrm, 'happy', env * 0.6);
+if (bones.leftUpperArm) bones.leftUpperArm.rotation.z = 1.18 - env * 1.15;
+if (bones.rightUpperArm) bones.rightUpperArm.rotation.z = -1.18 + env * 1.15;
+if (bones.chest) bones.chest.rotation.x = -0.10 * env;
+} else if (currentAnim === 'swayDance') {
+setVrmExpr(currentVrm, 'happy', env * 0.65);
+const groove = Math.sin(p * Math.PI * 4) * env;
+if (bones.hips) {
+bones.hips.rotation.z = groove * 0.07;
+bones.hips.position.y += Math.abs(groove) * 0.018;
+}
+if (bones.head) {
+bones.head.rotation.z = -groove * 0.14;
+}
+if (bones.leftLowerArm) bones.leftLowerArm.rotation.z = 0.12 + Math.abs(groove) * 0.35;
+if (bones.rightLowerArm) bones.rightLowerArm.rotation.z = -0.12 - Math.abs(groove) * 0.35;
+} else if (currentAnim === 'breatheDeep') {
+if (bones.chest) bones.chest.rotation.x = -0.12 * env;
+if (bones.head) bones.head.rotation.x = -0.07 * env;
+} else if (currentAnim === 'sleepyStretch') {
+if (bones.head) {
+bones.head.rotation.z = 0.18 * env;
+bones.head.rotation.x = 0.12 * env;
+}
+if (bones.chest) bones.chest.rotation.x = -0.08 * env;
+}
+}
 function animate() {
 requestAnimationFrame(animate);
 const dt = clock.getDelta();
 const t = clock.elapsedTime;
 const nowSec = performance.now() / 1000;
-// Declenchement automatique d'animations d'attente variees quand Miku est inactive
-if (currentVrm && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
-const idlePool = [
-{ name: 'idleLookAround', dur: 3.6 },
-{ name: 'idleStretch',    dur: 3.4 },
-{ name: 'idleHandsHips',  dur: 3.8 },
-{ name: 'idleSway',       dur: 3.8 },
-{ name: 'idleCurious',    dur: 3.0 },
-{ name: 'winkCheer',      dur: 2.4 }
-];
-let choice = idlePool[Math.floor(Math.random() * idlePool.length)];
-if (choice.name === lastIdlePick) {
-choice = idlePool[(idlePool.indexOf(choice) + 1) % idlePool.length];
-}
-lastIdlePick = choice.name;
-triggerAnimation(choice.name, choice.dur);
-nextIdleAnimTime = t + choice.dur + 6.5 + Math.random() * 6.5;
-}
-let animProgress = 0;
-if (currentAnim) {
-const elapsed = nowSec - animStartTime;
-if (elapsed >= animDuration) {
-currentAnim = null;
-applyRestPose();
+// Eclairage et anneau holographique adaptes au Mode Nuit
+if (isNightMode) {
+ambientLight.intensity = 0.38;
+dirLight.intensity = 0.42;
+dirLight.color.setHex(0x88b4ff);
+ringMat.color.setHex(0x1f4e99);
+ringMat.opacity = 0.38 + Math.sin(t * 1.2) * 0.08;
 } else {
-animProgress = elapsed / animDuration;
+ambientLight.intensity = 0.85;
+dirLight.intensity = 0.95;
+dirLight.color.setHex(0xeefaff);
+ringMat.color.setHex(0x00d9ff);
+ringMat.opacity = 0.65 + Math.sin(t * 2.5) * 0.2;
 }
-}
-const isAwake = Date.now() < awakeUntil;
-ringInner.material.color.setHex(
-isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))
-);
-const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
-ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
-// Reinitialisation douce vers la posture de repos avant application de l'animation en cours
-applyRestPose();
-let baseY = Math.sin(t * 2.0) * 0.005;
-let sceneYawOffset = Math.sin(t * 0.5) * 0.05;
-let headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035;
-let headY = Math.sin(t * 0.8) * 0.07;
-let headZ = 0.03 + Math.sin(t * 0.55) * 0.03;
-// Variables d'expressions faciales
-let exprHappy = 0.20;
-let exprSurprised = 0;
-let exprRelaxed = 0;
-let exprAngry = 0;
-let winkLeft = 0;
-let mouthSmileO = 0;
-// Respiration naturelle permanente
-if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
-if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
-if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
-if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
-if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
-if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
-if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
-if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-// Mode danse douce pendant la musique
-if (isMusicPlaying && !currentAnim) {
-baseY += Math.abs(Math.sin(t * 4.2)) * 0.015;
-headZ = Math.sin(t * 4.2) * 0.10;
-headX += Math.sin(t * 8.4) * 0.03;
-exprHappy = 0.55;
-if (bones.hips) bones.hips.rotation.z = Math.sin(t * 4.2) * 0.05;
-if (bones.spine) bones.spine.rotation.z = -Math.sin(t * 4.2) * 0.04;
-if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.02 + Math.sin(t * 4.2) * 0.10;
-if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.02 + Math.sin(t * 4.2) * 0.10;
-}
-// =========================================================
-// ANIMATIONS D'ACTION & EXPRESSIONS DEDIEES
-// =========================================================
-// 1. COUCOU NATUREL FINALISE
-if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-const p = animProgress;
-const env = smoothEnvelope(p, 0.25, 0.28);
-const wavePhase = Math.max(0, p - 0.15) * Math.PI * 5.2;
-const armSwing = Math.sin(wavePhase) * 0.24 * env;
-const handSwing = Math.sin(wavePhase - 0.55) * 0.28 * env;
-if (bones.rShoulder) {
-bones.rShoulder.rotation.z = 0.06 - 0.14 * env;
-bones.rShoulder.rotation.y = 0.14 * env;
-}
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.12 * env;
-bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.55 * env;
-bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-bones.rLowerArm.rotation.y = 0.38 * (1 - env);
-bones.rLowerArm.rotation.z = (-1.85 + armSwing) * env;
-bones.rHand.rotation.x = -0.12 * (1 - env) - 1.35 * env;
-bones.rHand.rotation.y = -0.25 * (1 - env) + handSwing;
-bones.rHand.rotation.z = -0.12 * (1 - env);
-if (bones.spine) bones.spine.rotation.z = -0.02 + 0.03 * env;
-headZ += -0.08 * env + armSwing * 0.08;
-exprHappy = Math.max(exprHappy, 0.72 * env);
-if (humRef) {
-const f1 = 0.25 * (1 - env) + 0.05 * env;
-const f2 = 0.32 * (1 - env) + 0.06 * env;
-const f3 = 0.38 * (1 - env) + 0.08 * env;
-const f4 = 0.45 * (1 - env) + 0.10 * env;
-curlFinger(humRef, 'Index', f1, f1 * 1.1, f1 * 0.8);
-curlFinger(humRef, 'Middle', f2, f2 * 1.1, f2 * 0.8);
-curlFinger(humRef, 'Ring', f3, f3 * 1.1, f3 * 0.8);
-curlFinger(humRef, 'Little', f4, f4 * 1.1, f4 * 0.8);
+resetPose(t);
+if (!currentAnim && !isSpeaking && nowSec >= nextIdleAnimTime) {
+if (isNightMode) {
+triggerAnimation('sleepyStretch', 3.4);
+nextIdleAnimTime = nowSec + 12 + Math.random() * 8;
+} else {
+let pick = pickRandom(IDLE_ANIMS);
+if (pick === lastIdlePick) pick = pickRandom(IDLE_ANIMS);
+lastIdlePick = pick;
+triggerAnimation(pick, 2.8 + Math.random() * 0.8);
+nextIdleAnimTime = nowSec + 6 + Math.random() * 5;
 }
 }
-// 2. SAUT DE JOIE + BRAS EN L'AIR + GRAND SOURIRE
-if (currentAnim === 'happyJump') {
-const env = smoothEnvelope(animProgress, 0.20, 0.25);
-const bounce = Math.abs(Math.sin(animProgress * Math.PI * 3));
-baseY += bounce * 0.048 * env;
-headZ = Math.sin(animProgress * Math.PI * 4) * 0.09 * env;
-headX = -0.06 * env;
-exprHappy = Math.max(exprHappy, 0.88 * env);
-mouthSmileO = 0.35 * env;
-if (bones.rUpperArm && bones.lUpperArm) {
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) - 0.35 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.42 * env;
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) + 0.35 * env;
-bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.42 * env;
-}
-if (bones.rLowerArm && bones.lLowerArm) {
-bones.rLowerArm.rotation.z = (-1.35 + Math.sin(animProgress * Math.PI * 6) * 0.18) * env;
-bones.rLowerArm.rotation.y = 0.38 * (1 - env);
-bones.lLowerArm.rotation.z = (1.35 - Math.sin(animProgress * Math.PI * 6) * 0.18) * env;
-bones.lLowerArm.rotation.y = -0.38 * (1 - env);
-}
-}
-// 3. HOCHEMENT DE TETE APPROBATEUR + SOURIRE DOUX
-if (currentAnim === 'nod') {
-const env = smoothEnvelope(animProgress, 0.20, 0.25);
-headX += Math.sin(animProgress * Math.PI * 4) * 0.15 * env;
-if (bones.chest) bones.chest.rotation.x += Math.sin(animProgress * Math.PI * 4) * 0.03 * env;
-exprHappy = Math.max(exprHappy, 0.55 * env);
-exprRelaxed = 0.35 * env;
-}
-// 4. REFLEXION (MAIN DROITE PRES DU MENTON + TETE INCLINEE + REGARD VERS LE HAUT)
-if (currentAnim === 'think') {
-const env = smoothEnvelope(animProgress, 0.24, 0.26);
-headZ = 0.17 * env;
-headX = -0.09 * env;
-headY = 0.12 * env;
-exprHappy = 0.12;
-exprAngry = 0.18 * env; // legere concentration des sourcils
-if (bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.58 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.72 * env;
-bones.rUpperArm.rotation.x = 0.14 * (1 - env) - 0.15 * env;
-bones.rLowerArm.rotation.z = -2.05 * env;
-bones.rLowerArm.rotation.y = 0.38 * (1 - env) + 0.45 * env;
-bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-bones.rHand.rotation.x = -0.12 * (1 - env) - 0.45 * env;
-bones.rHand.rotation.z = -0.12 * (1 - env) - 0.25 * env;
-}
-if (bones.lUpperArm && bones.lLowerArm) {
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.95 * env;
-bones.lLowerArm.rotation.y = -0.38 * (1 - env) - 0.75 * env;
-}
-}
-// 5. CLIN D'OEIL + SOURIRE COMPLICE
-if (currentAnim === 'winkCheer') {
-const env = smoothEnvelope(animProgress, 0.22, 0.26);
-winkLeft = env;
-exprHappy = Math.max(exprHappy, 0.75 * env);
-headZ = -0.13 * env;
-headY = 0.08 * env;
-if (bones.spine) bones.spine.rotation.z = -0.02 + 0.04 * env;
-if (bones.rUpperArm && bones.rLowerArm) {
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.32 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.45 * env;
-bones.rLowerArm.rotation.z = -1.65 * env;
-bones.rLowerArm.rotation.y = 0.38 * (1 - env);
-}
-}
-// 6. MAINS SUR LES HANCHES (POSTURE DYNAMIQUE & FIERE)
-if (currentAnim === 'handsOnHips' || currentAnim === 'idleHandsHips') {
-const env = smoothEnvelope(animProgress, 0.24, 0.26);
-exprHappy = Math.max(exprHappy, 0.52 * env);
-headZ = -0.07 * env + Math.sin(t * 2.2) * 0.03 * env;
-if (bones.hips) bones.hips.rotation.z = 0.025 + 0.05 * env;
-if (bones.spine) bones.spine.rotation.z = -0.02 - 0.04 * env;
-if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.68 * env;
-bones.lUpperArm.rotation.y = -0.15 * (1 - env) + 0.28 * env;
-bones.lLowerArm.rotation.z = 1.45 * env;
-bones.lLowerArm.rotation.y = -0.38 * (1 - env) - 0.20 * env;
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.68 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) - 0.28 * env;
-bones.rLowerArm.rotation.z = -1.45 * env;
-bones.rLowerArm.rotation.y = 0.38 * (1 - env) + 0.20 * env;
-}
-}
-// 7. REVERENCE DOUCE (SALUT RESPECTUEUX)
-if (currentAnim === 'bow') {
-const env = smoothEnvelope(animProgress, 0.28, 0.30);
-exprHappy = Math.max(exprHappy, 0.60 * env);
-exprRelaxed = 0.50 * env;
-if (bones.spine) bones.spine.rotation.x += 0.20 * env;
-if (bones.chest) bones.chest.rotation.x += 0.16 * env;
-headX = 0.18 * env;
-if (bones.lUpperArm && bones.rUpperArm) {
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 1.24 * env;
-bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.25 * env;
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 1.24 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.25 * env;
-}
-}
-// 8. SURPRISE / ETONNEMENT
-if (currentAnim === 'surprised' || currentAnim === 'idleCurious') {
-const env = smoothEnvelope(animProgress, 0.20, 0.30);
-exprSurprised = (currentAnim === 'surprised' ? 0.85 : 0.45) * env;
-exprHappy = 0.10;
-headX = -0.08 * env;
-headZ = (currentAnim === 'surprised' ? -0.10 : 0.14) * env;
-baseY += 0.012 * env;
-if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.88 * env;
-bones.lLowerArm.rotation.z = 0.85 * env;
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.88 * env;
-bones.rLowerArm.rotation.z = -0.85 * env;
-}
-}
-// =========================================================
-// ANIMATIONS D'ATTENTE ALEATOIRES (VEILLE VIVANTE)
-// =========================================================
-// A. REGARDER AUTOUR DE SOI DANS LA CAPSULE
-if (currentAnim === 'idleLookAround') {
-const env = smoothEnvelope(animProgress, 0.22, 0.22);
-const scan = Math.sin(animProgress * Math.PI * 2);
-headY = scan * 0.34 * env;
-headZ = -scan * 0.08 * env;
-sceneYawOffset += scan * 0.14 * env;
-if (bones.chest) bones.chest.rotation.y = scan * 0.10 * env;
-exprHappy = 0.35 * env;
-}
-// B. PETIT ETIREMENT DOUX DES BRAS ET DES EPAULES
-if (currentAnim === 'idleStretch') {
-const env = smoothEnvelope(animProgress, 0.28, 0.28);
-exprRelaxed = 0.75 * env;
-exprHappy = 0.42 * env;
-baseY += 0.014 * env;
-headX = -0.10 * env;
-headZ = 0.06 * env;
-if (bones.chest) bones.chest.rotation.x -= 0.08 * env;
-if (bones.lUpperArm && bones.rUpperArm && bones.lLowerArm && bones.rLowerArm) {
-bones.lUpperArm.rotation.z = -1.14 * (1 - env) - 0.25 * env;
-bones.lUpperArm.rotation.y = -0.15 * (1 - env) - 0.30 * env;
-bones.lLowerArm.rotation.z = 0.65 * env;
-bones.rUpperArm.rotation.z = 1.14 * (1 - env) + 0.25 * env;
-bones.rUpperArm.rotation.y = 0.15 * (1 - env) + 0.30 * env;
-bones.rLowerArm.rotation.z = -0.65 * env;
-}
-}
-// C. BALANCEMENT DE CONTRAPPOSTO / DETENTE MUSICALE SILENCIEUSE
-if (currentAnim === 'idleSway') {
-const env = smoothEnvelope(animProgress, 0.24, 0.24);
-const sway = Math.sin(animProgress * Math.PI * 3);
-if (bones.hips) bones.hips.rotation.z = 0.025 + sway * 0.06 * env;
-if (bones.spine) bones.spine.rotation.z = -0.02 - sway * 0.05 * env;
-headZ = sway * 0.10 * env;
-exprHappy = 0.48 * env;
-exprRelaxed = 0.30 * env;
-if (bones.lUpperArm && bones.rUpperArm) {
-bones.lUpperArm.rotation.z = -1.14 + sway * 0.08 * env;
-bones.rUpperArm.rotation.z = 1.14 + sway * 0.08 * env;
-}
-}
-// Application des transformations globales et de la tete
-currentVrm.scene.rotation.y = userYaw + sceneYawOffset;
-currentVrm.scene.position.y = baseY;
+if (isSpeaking && !currentAnim) {
+const talkWave = Math.sin(t * 6.5);
 if (bones.head) {
-bones.head.rotation.y = headY;
-bones.head.rotation.x = headX;
-bones.head.rotation.z = headZ;
+bones.head.rotation.x += Math.sin(t * 9.0) * 0.045;
+bones.head.rotation.z += talkWave * 0.04;
 }
-// Clignement des yeux & gestion du clin d'oeil
-let blinkVal = 0;
-if (t >= nextBlinkTime) {
-const blinkPhase = (t - nextBlinkTime) / 0.16;
-if (blinkPhase < 1.0) {
-blinkVal = Math.sin(blinkPhase * Math.PI);
-} else {
-nextBlinkTime = t + 2.5 + Math.random() * 3.0;
+if (bones.leftLowerArm) {
+bones.leftLowerArm.rotation.z += Math.abs(Math.sin(t * 4.5)) * 0.28;
+}
+if (bones.rightLowerArm) {
+bones.rightLowerArm.rotation.z -= Math.abs(Math.cos(t * 4.5)) * 0.28;
 }
 }
-if (winkLeft > 0.01) {
-setVrm(currentVrm, 'blinkLeft', 'Blink_L', winkLeft);
-setVrm(currentVrm, 'blinkRight', 'Blink_R', blinkVal);
-setVrm(currentVrm, 'blink', 'Blink', 0);
-} else {
-setVrm(currentVrm, 'blinkLeft', 'Blink_L', 0);
-setVrm(currentVrm, 'blinkRight', 'Blink_R', 0);
-setVrm(currentVrm, 'blink', 'Blink', blinkVal);
+applyExpressiveAnimation(t, nowSec);
+// Clignement des yeux (yeux mi-clos en mode nuit)
+blinkTimer -= dt;
+if (blinkTimer <= 0 && !isBlinking) {
+isBlinking = true;
+blinkTimer = isNightMode ? 0.26 : 0.14;
 }
-// Application des expressions faciales VRM (VRM 1.0 + VRM 0.x)
-setVrm(currentVrm, 'surprised', 'Surprised', exprSurprised);
-setVrm(currentVrm, 'relaxed', 'Fun', exprRelaxed);
-setVrm(currentVrm, 'angry', 'Angry', exprAngry);
-// Synchronisation labiale quand Miku parle ou expressions de bouche
+if (isBlinking) {
+setVrmExpr(currentVrm, 'blink', 1.0);
+if (blinkTimer <= 0) {
+isBlinking = false;
+setVrmExpr(currentVrm, 'blink', isNightMode ? 0.42 : 0.0);
+blinkTimer = isNightMode ? (3.5 + Math.random() * 4.0) : (2.2 + Math.random() * 3.5);
+}
+} else if (!currentAnim) {
+setVrmExpr(currentVrm, 'blink', isNightMode ? 0.42 : 0.0);
+}
+// Mouvement des levres pendant la parole
 if (isSpeaking) {
-const vA = Math.max(0, Math.sin(t * 15.5)) * 0.78;
-const vO = Math.max(0, Math.cos(t * 11.2)) * 0.45;
-const vE = Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35;
-setVrm(currentVrm, 'aa', 'A', vA);
-setVrm(currentVrm, 'oh', 'O', vO);
-setVrm(currentVrm, 'ee', 'E', vE);
-setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, exprHappy));
+const v = Math.abs(Math.sin(t * 17.0));
+setVrmExpr(currentVrm, 'aa', v > 0.35 ? v : 0);
+setVrmExpr(currentVrm, 'ih', Math.abs(Math.cos(t * 13.0)) * 0.45);
 } else {
-setVrm(currentVrm, 'aa', 'A', 0);
-setVrm(currentVrm, 'oh', 'O', Math.max(mouthSmileO, exprSurprised * 0.55));
-setVrm(currentVrm, 'ee', 'E', 0);
-setVrm(currentVrm, 'happy', 'Joy', exprHappy);
+setVrmExpr(currentVrm, 'aa', 0);
+setVrmExpr(currentVrm, 'ih', 0);
 }
+if (typeof currentVrm.update === 'function') {
 currentVrm.update(dt);
+}
 }
 renderer.render(scene, camera);
 }
@@ -1981,8 +2015,6 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-
 
   </script>
 </body>
