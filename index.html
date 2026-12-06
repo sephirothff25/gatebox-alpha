@@ -10,7 +10,38 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #000000; color: #7ee8ff; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-    #stage { position: fixed; inset: 0; transform: scaleY(-1); transform-origin: center; }
+    #nightClock {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 8vh;
+      transform: scaleY(-1);
+      transform-origin: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+    body.night-mode #nightClock { opacity: 1; }
+    #clockTime {
+      font-size: clamp(64px, 16vw, 138px);
+      font-weight: 200;
+      letter-spacing: 6px;
+      color: rgba(0, 217, 255, 0.34);
+      text-shadow: 0 0 24px rgba(0, 180, 255, 0.35);
+      line-height: 1;
+    }
+    #clockDate {
+      margin-top: 10px;
+      font-size: clamp(14px, 3vw, 22px);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: rgba(126, 232, 255, 0.32);
+    }
+    #stage { position: fixed; inset: 0; z-index: 10; transform: scaleY(-1); transform-origin: center; }
     canvas { display: block; width: 100%; height: 100%; }
     #hud { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 50; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(0, 18, 36, 0.88); border: 1px solid #00d9ff; border-radius: 10px; padding: 8px; transition: opacity 0.3s; }
     input, button, select { background: #002b49; color: #ffffff; border: 1px solid #00d9ff; border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
@@ -28,12 +59,13 @@
 </head>
 <body>
   <div id="hud">
-    <select id="voiceSelect" style="max-width:110px; font-weight:normal"></select>
+    <select id="voiceSelect" style="max-width:105px; font-weight:normal"></select>
     <button id="btnTest" type="button">Test</button>
     <button id="btnMic" type="button">Micro</button>
     <button id="btnAuto" type="button" class="active">Veille Miku</button>
+    <button id="btnNight" type="button">Nuit</button>
     <button id="btnYtKey" type="button" title="Optionnel : cle API YouTube Data v3">Cle YT</button>
-    <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:95px; font-weight:normal" />
+    <input id="sayInput" type="text" placeholder="Parler ou lien YouTube..." style="flex:1; min-width:90px; font-weight:normal" />
     <button id="btnSay" type="button">OK</button>
   </div>
   <div id="mediaBar">
@@ -46,6 +78,10 @@
     </div>
   </div>
   <audio id="audioPlayer" preload="none"></audio>
+  <div id="nightClock">
+    <div id="clockTime">00:00</div>
+    <div id="clockDate">dimanche 6 decembre</div>
+  </div>
   <div id="stage"></div>
   <div id="status">Initialisation de Miku...</div>
   <script>
@@ -70,6 +106,9 @@
     const voiceSelect = document.getElementById('voiceSelect');
     const sayInput = document.getElementById('sayInput');
     const btnAuto = document.getElementById('btnAuto');
+    const btnNight = document.getElementById('btnNight');
+    const clockTimeEl = document.getElementById('clockTime');
+    const clockDateEl = document.getElementById('clockDate');
     const btnYtKey = document.getElementById('btnYtKey');
     const mediaBar = document.getElementById('mediaBar');
     const ytBox = document.getElementById('ytBox');
@@ -78,6 +117,7 @@
     const btnMediaNext = document.getElementById('btnMediaNext');
     const btnMediaStop = document.getElementById('btnMediaStop');
     const audioPlayer = document.getElementById('audioPlayer');
+
     let ytApiKey = localStorage.getItem('miku_yt_api_key') || '';
     if (ytApiKey) btnYtKey.classList.add('active');
     btnYtKey.addEventListener('click', () => {
@@ -89,15 +129,67 @@
         statusEl.textContent = ytApiKey ? 'Cle API YouTube enregistree' : 'Cle API YouTube effacee';
       }
     });
+
     let isSpeaking = false, isListening = false, isMusicPlaying = false, activeMediaType = '', isDucked = false;
     let duckRestoreTimer = null, autoStandby = true, recognition = null, restartTimer = null;
     let availableVoices = new Array();
     let awakeUntil = 0, currentAnim = null, animStartTime = 0, animDuration = 0;
+    let isNightMode = false, manualDayOverride = false, idleTimer = null;
+
+    function updateNightClockDisplay() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      clockTimeEl.textContent = hh + ':' + mm;
+      clockDateEl.textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (!manualDayOverride && !isNightMode && (now.getHours() >= 23 || now.getHours() < 7)) {
+        setNightMode(true, true);
+      }
+    }
+    updateNightClockDisplay();
+    setInterval(updateNightClockDisplay, 15000);
+
+    function setNightMode(enabled, silent = false) {
+      isNightMode = enabled;
+      document.body.classList.toggle('night-mode', enabled);
+      btnNight.classList.toggle('active', enabled);
+      if (typeof ambientLight !== 'undefined' && typeof dirLight !== 'undefined') {
+        ambientLight.intensity = enabled ? 0.55 : 1.4;
+        dirLight.intensity = enabled ? 0.45 : 1.2;
+      }
+      if (enabled) {
+        currentAnim = null;
+        if (typeof applyRestPose === 'function') applyRestPose();
+        if (!silent) statusEl.textContent = 'Mode nuit active (dites Miku pour la reveiller)';
+      } else {
+        manualDayOverride = true;
+        resetIdleTimer();
+        if (!silent) statusEl.textContent = 'Mode jour active';
+      }
+    }
+
+    btnNight.addEventListener('click', () => {
+      setNightMode(!isNightMode, false);
+    });
+
+    function resetIdleTimer() {
+      if (idleTimer) clearTimeout(idleTimer);
+      const nextDelay = 12000 + Math.random() * 10000;
+      idleTimer = setTimeout(() => {
+        if (!isNightMode && !currentAnim && !isSpeaking && !isMusicPlaying && Date.now() > awakeUntil) {
+          const idles = new Array('lookAround', 'stretch', 'sigh', 'nod');
+          const choice = idles.at(Math.floor(Math.random() * idles.length));
+          triggerAnimation(choice, choice === 'stretch' ? 3.4 : 3.0);
+        }
+        resetIdleTimer();
+      }, nextDelay);
+    }
 
     function triggerAnimation(name, durationSec = 2.4) {
       currentAnim = name;
       animStartTime = performance.now() / 1000;
       animDuration = durationSec;
+      resetIdleTimer();
     }
 
     function setMediaVolumePercent(pct) {
@@ -124,86 +216,83 @@
     }
 
     function loadVoices() {
-      if (!('speechSynthesis' in window)) return;
-      const all = window.speechSynthesis.getVoices() || new Array();
-      const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
-      availableVoices = fr.length ? fr : all;
-      const prev = voiceSelect.value;
-      voiceSelect.innerHTML = '';
-      if (!availableVoices.length) {
-        const opt = document.createElement('option');
-        opt.value = '-1'; opt.textContent = 'Voix Miku';
-        voiceSelect.appendChild(opt);
-        return;
-      }
-      availableVoices.forEach((v, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
-        voiceSelect.appendChild(opt);
-      });
-      if (prev && availableVoices.at(prev)) voiceSelect.value = prev;
-      else {
-        const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
-        if (gIdx >= 0) voiceSelect.value = gIdx;
-      }
-    }
-    if ('speechSynthesis' in window) {
-      loadVoices();
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    function stopSpeechRecognition() {
-      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
-      if (recognition) {
-        try { recognition.onend = null; recognition.onerror = null; recognition.abort(); } catch (e) {}
-        recognition = null;
-      }
-      isListening = false;
-    }
-
-    function finishSpeaking(keepAwakeAfter) {
-      isSpeaking = false;
-      if (!keepAwakeAfter) { awakeUntil = 0; restoreMediaVolume(); }
-      else duckMediaVolume(10000);
-      if (autoStandby && activeMediaType !== 'youtube') startStandbyMic();
-    }
-
-    function splitSentencesSimple(text) {
-      const out = new Array();
-      let cur = '';
-      for (let i = 0; i < text.length; i++) {
-        const ch = text.charAt(i);
-        cur += ch;
-        if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
-          if (cur.trim()) out.push(cur.trim());
-          cur = '';
-        }
-      }
-      if (cur.trim()) out.push(cur.trim());
-      return out.length ? out : new Array(text);
-    }
-
-    function speakFrench(text, keepAwakeAfter = false) {
-      statusEl.textContent = text;
-      isSpeaking = true;
-      setMediaVolumePercent(10);
-      stopSpeechRecognition();
-      const fallbackMs = Math.max(3000, text.length * 90);
-      const stopTimer = setTimeout(() => finishSpeaking(keepAwakeAfter), fallbackMs);
-      if (!('speechSynthesis' in window)) { statusEl.textContent = 'Synthese vocale non supportee'; return; }
-      try {
-        window.speechSynthesis.cancel();
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-        const segments = splitSentencesSimple(text);
-        const idx = parseInt(voiceSelect.value, 10);
-        const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
-        let currentIdx = 0;
-        function speakNextSegment() {
-          if (currentIdx >= segments.length) { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); return; }
-          const clean = segments.at(currentIdx++);
-          if (!clean) { speakNextSegment(); return; }
-          const u = new SpeechSynthesisUtterance(clean);
+if (!('speechSynthesis' in window)) return;
+const all = window.speechSynthesis.getVoices() || new Array();
+const fr = all.filter(v => v.lang && v.lang.toLowerCase().includes('fr'));
+availableVoices = fr.length ? fr : all;
+const prev = voiceSelect.value;
+voiceSelect.innerHTML = '';
+if (!availableVoices.length) {
+const opt = document.createElement('option');
+opt.value = '-1'; opt.textContent = 'Voix Miku';
+voiceSelect.appendChild(opt);
+return;
+}
+availableVoices.forEach((v, idx) => {
+const opt = document.createElement('option');
+opt.value = idx;
+opt.textContent = v.name.replace('Google ', '').replace('fran\u00e7ais', 'FR');
+voiceSelect.appendChild(opt);
+});
+if (prev && availableVoices.at(prev)) voiceSelect.value = prev;
+else {
+const gIdx = availableVoices.findIndex(v => v.name.toLowerCase().includes('google'));
+if (gIdx >= 0) voiceSelect.value = gIdx;
+}
+}
+if ('speechSynthesis' in window) {
+loadVoices();
+window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+function stopSpeechRecognition() {
+if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+if (recognition) {
+try { recognition.onend = null; recognition.onerror = null; recognition.abort(); } catch (e) {}
+recognition = null;
+}
+isListening = false;
+}
+function finishSpeaking(keepAwakeAfter) {
+isSpeaking = false;
+if (!keepAwakeAfter) { awakeUntil = 0; restoreMediaVolume(); }
+else duckMediaVolume(10000);
+resetIdleTimer();
+if (autoStandby && activeMediaType !== 'youtube') startStandbyMic();
+}
+function splitSentencesSimple(text) {
+const out = new Array();
+let cur = '';
+for (let i = 0; i < text.length; i++) {
+const ch = text.charAt(i);
+cur += ch;
+if (ch === '.' || ch === '!' || ch === '?' || ch === ';' || ch === ':') {
+if (cur.trim()) out.push(cur.trim());
+cur = '';
+}
+}
+if (cur.trim()) out.push(cur.trim());
+return out.length ? out : new Array(text);
+}
+function speakFrench(text, keepAwakeAfter = false) {
+statusEl.textContent = text;
+isSpeaking = true;
+setMediaVolumePercent(10);
+stopSpeechRecognition();
+const fallbackMs = Math.max(3000, text.length * 90);
+const stopTimer = setTimeout(() => finishSpeaking(keepAwakeAfter), fallbackMs);
+if (!('speechSynthesis' in window)) { statusEl.textContent = 'Synthese vocale non supportee'; return; }
+try {
+window.speechSynthesis.cancel();
+if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+const segments = splitSentencesSimple(text);
+const idx = parseInt(voiceSelect.value, 10);
+const chosenVoice = (idx >= 0 && availableVoices.at(idx)) ? availableVoices.at(idx) : null;
+let currentIdx = 0;
+function speakNextSegment() {
+if (currentIdx >= segments.length) { clearTimeout(stopTimer); finishSpeaking(keepAwakeAfter); return; }
+const clean = segments.at(currentIdx++);
+if (!clean) { speakNextSegment(); return; }
+const u = new SpeechSynthesisUtterance(clean);
 u.lang = 'fr-FR'; u.rate = 1.02; u.pitch = 1.38; u.volume = 1.0;
 if (chosenVoice) u.voice = chosenVoice;
 u.onstart = () => { isSpeaking = true; };
@@ -232,7 +321,7 @@ function normalizePlain(str) {
 let s = str.toLowerCase();
 if (s.normalize) s = s.normalize('NFD');
 let out = '';
-const punct = '?!.,;:\'\u0022(){}';
+const punct = ?!.,;:'"(){};
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -625,13 +714,31 @@ function processQuestion(rawText, fromVoice = false) {
 let q = rawText.trim();
 if (fromVoice) {
 const extracted = extractAfterWakeWord(q);
-if (extracted === null) { awakeUntil = 0; if (!isSpeaking) restoreMediaVolume(); statusEl.textContent = 'En veille (dites Miku)...'; return; }
+if (extracted === null) { awakeUntil = 0; if (!isSpeaking) restoreMediaVolume(); statusEl.textContent = isNightMode ? 'Mode nuit (dites Miku)...' : 'En veille (dites Miku)...'; return; }
 duckMediaVolume(10000);
-if (extracted.command === '') { awakeUntil = Date.now() + 10000; triggerAnimation('wave', 2.4); speakFrench("Oui, je vous ecoute !", true); return; }
+if (extracted.command === '') {
+awakeUntil = Date.now() + 10000;
+if (isNightMode) setNightMode(false, true);
+triggerAnimation('wave', 2.4);
+speakFrench("Oui, je vous ecoute !", true);
+return;
+}
 q = extracted.command;
 }
 awakeUntil = 0;
 const low = q.toLowerCase(), plain = normalizePlain(q);
+if (plain.includes('mode nuit') || plain.includes('active la nuit') || plain.includes('va dormir') || low.includes('bonne nuit') || low.includes('dors bien')) {
+setNightMode(true, true);
+speakFrench("Bonne nuit ! J'affiche l'horloge et je veille sur vous.");
+return;
+}
+if (plain.includes('mode jour') || plain.includes('reveille toi') || plain.includes('debout') || plain.includes('quitte la nuit')) {
+setNightMode(false, true);
+triggerAnimation('stretch', 3.2);
+speakFrench("Bonjour ! Je suis bien reveillee.");
+return;
+}
+if (isNightMode) setNightMode(false, true);
 if (plain === 'stop' || plain === 'arrete' || plain.includes('arrete la musique') || plain.includes('stop la musique') || plain.includes('coupe la musique') || plain.includes('coupe youtube')) { stopAllMedia(); triggerAnimation('nod', 1.6); speakFrench("J'ai arrete la lecture."); return; }
 if (plain === 'pause' || plain.includes('mets en pause') || plain.includes('met en pause')) { pauseAllMedia(); restoreMediaVolume(); statusEl.textContent = 'Musique en pause'; return; }
 if (plain === 'reprends' || plain === 'lecture' || plain === 'play' || plain.includes('reprends la musique')) { resumeAllMedia(); restoreMediaVolume(); statusEl.textContent = 'Reprise de la lecture'; return; }
@@ -641,7 +748,6 @@ if (low.includes('meteo') || low.includes('m\u00e9t\u00e9o') || low.includes('qu
 if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) { triggerAnimation('wave', 2.8); speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox."); return; }
 if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) { triggerAnimation('happyJump', 2.2); speakFrench("Oh, merci beaucoup ! Vous me rendez vraiment heureuse."); return; }
 if (low.includes('merci') || low === 'oui' || low.includes("d'accord")) { triggerAnimation('nod', 1.8); speakFrench("Avec grand plaisir !"); return; }
-if (low.includes('bonne nuit') || low.includes('dors bien')) { triggerAnimation('wave', 2.6); speakFrench("Bonne nuit, faites de beaux reves ! Je veille sur vous."); return; }
 if (low.includes('comment vas-tu') || low.includes('tu vas bien') || low.includes('ca va') || low.includes('\u00e7a va')) { triggerAnimation('happyJump', 2.0); speakFrench("Je me sens en pleine forme dans mon hologramme ! Et vous, comment se passe votre journee ?"); return; }
 if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) { triggerAnimation('wave', 2.5); speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox."); return; }
 if (low.includes('quelle heure') || low === 'heure') { triggerAnimation('nod', 1.6); const now = new Date(); speakFrench('Il est actuellement ' + now.getHours() + ' heures ' + String(now.getMinutes()).padStart(2, '0') + '.'); return; }
@@ -652,7 +758,12 @@ if (isWikiQuery(plain)) { handleWikipedia(q); return; }
 triggerAnimation('nod', 2.0); speakFrench(chatReplies.at(Math.floor(Math.random() * chatReplies.length)));
 }
 loadYouTubeApi();
-document.getElementById('btnTest').addEventListener('click', () => { autoStandby = true; btnAuto.classList.add('active'); triggerAnimation('wave', 2.8); speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande."); });
+document.getElementById('btnTest').addEventListener('click', () => {
+autoStandby = true; btnAuto.classList.add('active');
+if (isNightMode) setNightMode(false, true);
+triggerAnimation('wave', 2.8);
+speakFrench("Bonjour ! Je suis Hatsune Miku. Dites simplement Miku suivi de votre demande.");
+});
 document.getElementById('btnSay').addEventListener('click', () => { const txt = sayInput.value.trim(); if (!txt) return; sayInput.value = ''; processQuestion(txt, false); });
 sayInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const txt = sayInput.value.trim(); if (!txt) return; sayInput.value = ''; processQuestion(txt, false); } });
 function startStandbyMic() {
@@ -662,7 +773,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) { statusEl.textContent = 'Micro non supporte sur ce navigateur'; return; }
 stopSpeechRecognition();
 recognition = new SR(); recognition.lang = 'fr-FR'; recognition.continuous = true; recognition.interimResults = true;
-recognition.onstart = () => { isListening = true; statusEl.textContent = Date.now() < awakeUntil ? 'Miku vous ecoute (son a 10%)...' : 'En veille (dites Miku)...'; };
+recognition.onstart = () => { isListening = true; statusEl.textContent = Date.now() < awakeUntil ? 'Miku vous ecoute (son a 10%)...' : (isNightMode ? 'Mode nuit (dites Miku)...' : 'En veille (dites Miku)...'); };
 recognition.onresult = (e) => {
 const last = e.results.length - 1, resultList = e.results.item(last), alt = resultList ? resultList.item(0) : null, transcript = alt ? alt.transcript : '';
 if (!transcript) return;
@@ -674,16 +785,22 @@ recognition.onerror = (ev) => { isListening = false; if (ev && ev.error === 'not
 recognition.onend = () => { isListening = false; if (autoStandby && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying && Date.now() > awakeUntil)) restartTimer = setTimeout(startStandbyMic, 1500); };
 try { recognition.start(); } catch (e) { isListening = false; }
 }
-document.getElementById('btnMic').addEventListener('click', () => { awakeUntil = Date.now() + 10000; duckMediaVolume(10000); if (!isListening) { autoStandby = true; btnAuto.classList.add('active'); startStandbyMic(); } else statusEl.textContent = 'Miku vous ecoute (son a 10%)...'; });
+document.getElementById('btnMic').addEventListener('click', () => {
+awakeUntil = Date.now() + 10000; duckMediaVolume(10000);
+if (isNightMode) setNightMode(false, true);
+if (!isListening) { autoStandby = true; btnAuto.classList.add('active'); startStandbyMic(); } else statusEl.textContent = 'Miku vous ecoute (son a 10%)...';
+});
 btnAuto.addEventListener('click', () => { autoStandby = !autoStandby; btnAuto.classList.toggle('active', autoStandby); if (autoStandby) startStandbyMic(); else { stopSpeechRecognition(); restoreMediaVolume(); statusEl.textContent = 'Micro coupe'; } });
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader, VrmNs = window.THREE_VRM || THREE;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 20);
 camera.position.set(0, 0.72, 3.30); camera.lookAt(0, 0.68, 0);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setClearColor(0x000000, 0);
 renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
 stage.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
+scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.2); dirLight.position.set(1, 2.5, 2); scene.add(dirLight);
 const ringInner = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.37, 64), new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide }));
 ringInner.rotation.x = -Math.PI / 2; ringInner.position.y = 0.005; scene.add(ringInner);
@@ -692,7 +809,20 @@ ringOuter.rotation.x = -Math.PI / 2; ringOuter.position.y = 0.003; scene.add(rin
 let userYaw = 0, lastX = null, touchMoved = false, lastTap = 0;
 renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length === 1) { lastX = e.touches.item(0).clientX; touchMoved = false; } if (autoStandby && !isListening && !isSpeaking && !(activeMediaType === 'youtube' && isMusicPlaying)) startStandbyMic(); });
 renderer.domElement.addEventListener('touchmove', (e) => { if (e.touches.length === 1 && lastX !== null) { const dx = e.touches.item(0).clientX - lastX; if (Math.abs(dx) > 4) touchMoved = true; userYaw += dx * 0.012; lastX = e.touches.item(0).clientX; } });
-renderer.domElement.addEventListener('touchend', () => { const now = Date.now(); if (!touchMoved) { if (now - lastTap < 320) { const isClean = document.body.classList.toggle('fullscreen-clean'); if (isClean && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!isClean && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } else { const tapAnims = new Array('wave', 'happyJump', 'nod'); triggerAnimation(tapAnims.at(Math.floor(Math.random() * tapAnims.length)), 2.5); } } lastTap = now; lastX = null; });
+renderer.domElement.addEventListener('touchend', () => {
+const now = Date.now();
+if (!touchMoved) {
+if (now - lastTap < 320) {
+const isClean = document.body.classList.toggle('fullscreen-clean');
+if (isClean && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+else if (!isClean && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+} else {
+if (isNightMode) { setNightMode(false, false); triggerAnimation('stretch', 3.0); }
+else { const tapAnims = new Array('wave', 'happyJump', 'nod', 'stretch'); triggerAnimation(tapAnims.at(Math.floor(Math.random() * tapAnims.length)), 2.6); }
+}
+}
+lastTap = now; lastX = null;
+});
 function curlFinger(hum, fingerName, a1, a2, a3) {
 const l1 = hum.getNormalizedBoneNode('left' + fingerName + 'Proximal'), l2 = hum.getNormalizedBoneNode('left' + fingerName + 'Intermediate'), l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
 if (l1) l1.rotation.z = -a1; if (l2) l2.rotation.z = -a2; if (l3) l3.rotation.z = -a3;
@@ -744,7 +874,10 @@ applyRestPose();
 }
 if (vrm && vrm.lookAt) vrm.lookAt.target = camera;
 if (vrm && vrm.scene) { vrm.scene.scale.setScalar(0.80); scene.add(vrm.scene); }
-currentVrm = vrm; triggerAnimation('wave', 2.8); startStandbyMic();
+currentVrm = vrm;
+if (!isNightMode) triggerAnimation('wave', 2.8);
+resetIdleTimer();
+startStandbyMic();
 }
 loader.load('avatar.vrm', onAvatarLoaded, (progress) => { if (progress.total > 0) statusEl.textContent = 'Chargement Miku : ' + Math.min(100, Math.round((progress.loaded / progress.total) * 100)) + ' %'; }, () => { loader.load('avatar.glb', onAvatarLoaded, undefined, () => { statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)'; }); });
 function setVrm(vrm, name1, name0, value) { if (vrm.expressionManager) vrm.expressionManager.setValue(name1, value); else if (vrm.blendShapeProxy) vrm.blendShapeProxy.setValue(name0, value); }
@@ -756,35 +889,62 @@ const dt = clock.getDelta(), t = clock.elapsedTime, nowSec = performance.now() /
 let animProgress = 0;
 if (currentAnim) { const elapsed = nowSec - animStartTime; if (elapsed >= animDuration) { currentAnim = null; applyRestPose(); } else animProgress = elapsed / animDuration; }
 const isAwake = Date.now() < awakeUntil;
-ringInner.material.color.setHex(isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff)));
-const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
+ringInner.material.color.setHex(isNightMode ? 0x004488 : (isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : 0x00d9ff))));
+const pulse = 1 + Math.sin(t * (isNightMode ? 1.2 : (isSpeaking || isMusicPlaying ? 8.5 : 2.5))) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
-let baseY = Math.sin(t * 2.0) * 0.005, headX = isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035, headY = Math.sin(t * 0.8) * 0.07, headZ = 0.03 + Math.sin(t * 0.55) * 0.03, extraJoy = 0;
-if (isMusicPlaying && !currentAnim) { baseY += Math.abs(Math.sin(t * 4.2)) * 0.014; headZ = Math.sin(t * 4.2) * 0.09; headX += Math.sin(t * 8.4) * 0.03; extraJoy = 0.45; }
+let baseY = Math.sin(t * (isNightMode ? 1.1 : 2.0)) * 0.005;
+let headX = isNightMode ? (0.18 + Math.sin(t * 0.9) * 0.025) : (isSpeaking ? Math.sin(t * 7.5) * 0.035 : Math.sin(t * 1.25) * 0.035);
+let headY = isNightMode ? Math.sin(t * 0.4) * 0.03 : Math.sin(t * 0.8) * 0.07;
+let headZ = isNightMode ? (0.14 + Math.sin(t * 0.35) * 0.02) : (0.03 + Math.sin(t * 0.55) * 0.03);
+let extraJoy = 0;
+let forceEyesClosed = isNightMode;
+if (!isNightMode && isMusicPlaying && !currentAnim) { baseY += Math.abs(Math.sin(t * 4.2)) * 0.014; headZ = Math.sin(t * 4.2) * 0.09; headX += Math.sin(t * 8.4) * 0.03; extraJoy = 0.45; }
 if (currentAnim === 'happyJump') { const env = Math.sin(animProgress * Math.PI); baseY += Math.abs(Math.sin(animProgress * Math.PI * 3)) * 0.045 * env; extraJoy = 0.65 * env; headZ = Math.sin(animProgress * Math.PI * 4) * 0.08 * env; }
 if (currentAnim === 'nod') { const env = Math.sin(animProgress * Math.PI); headX += Math.sin(animProgress * Math.PI * 4) * 0.14 * env; extraJoy = 0.35 * env; }
 if (currentAnim === 'think') { const env = Math.sin(animProgress * Math.PI); headZ = 0.16 * env; headX = -0.06 * env; }
-currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * 0.05; currentVrm.scene.position.y = baseY;
-if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015; if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025; if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
-if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02; if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03; if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-  if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-          const env = smoothRaiseEnvelope(animProgress), waveOsc = Math.sin(animProgress * Math.PI * 6);
-          if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06 - 0.12 * env;
-          bones.rUpperArm.rotation.z = 1.14 - 1.50 * env;
-          bones.rUpperArm.rotation.x = 0.14 - 0.35 * env;
-          bones.rUpperArm.rotation.y = 0.15 + 0.55 * env;
-          bones.rLowerArm.rotation.x = -0.15 * (1 - env);
-          bones.rLowerArm.rotation.y = 0.38 + 1.45 * env;
-          bones.rLowerArm.rotation.z = (-0.95 + waveOsc * 0.25) * env;
-          const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
-          bones.rHand.rotation.x = -0.12 * (1 - env);
-          bones.rHand.rotation.y = -0.25 - 0.15 * env;
-          bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
-          headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
-          extraJoy = 0.60 * env;
-          if (humRef) curlRightFingers(humRef, 1 - 0.85 * env);
-        } else {
+if (currentAnim === 'lookAround') { const env = Math.sin(animProgress * Math.PI); headY = Math.sin(animProgress * Math.PI * 2) * 0.24 * env; headZ = Math.sin(animProgress * Math.PI * 2) * 0.05 * env; }
+if (currentAnim === 'sigh') { const env = Math.sin(animProgress * Math.PI); headZ = 0.14 * env; headX = 0.08 * env; extraJoy = 0.30 * env; if (env > 0.45) forceEyesClosed = true; }
+if (currentAnim === 'stretch') {
+const env = smoothRaiseEnvelope(animProgress);
+baseY += 0.015 * env; headX = -0.14 * env; extraJoy = 0.50 * env;
+if (env > 0.35) forceEyesClosed = true;
+if (bones.chest) bones.chest.rotation.x = -0.10 * env;
+if (bones.lUpperArm) { bones.lUpperArm.rotation.z = -1.14 + 0.85 * env; bones.lUpperArm.rotation.x = 0.14 - 0.35 * env; }
+if (bones.lLowerArm) { bones.lLowerArm.rotation.y = -0.38 - 0.65 * env; }
+}
+currentVrm.scene.rotation.y = userYaw + Math.sin(t * 0.5) * (isNightMode ? 0.02 : 0.05);
+currentVrm.scene.position.y = baseY;
+if (bones.spine) bones.spine.rotation.x = (isNightMode ? 0.04 : 0) + Math.sin(t * (isNightMode ? 1.1 : 2.0)) * 0.015;
+if (bones.chest && currentAnim !== 'stretch') bones.chest.rotation.x = Math.sin(t * (isNightMode ? 1.1 : 2.0) - 0.3) * 0.025;
+if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * (isNightMode ? 0.015 : 0.04);
+if (currentAnim !== 'stretch') {
+if (bones.lUpperArm) { bones.lUpperArm.rotation.x = 0.14; bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02; }
+if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
+}
+if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
+if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+const env = smoothRaiseEnvelope(animProgress), waveOsc = Math.sin(animProgress * Math.PI * 6);
+if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06 - 0.12 * env;
+bones.rUpperArm.rotation.z = 1.14 - 1.50 * env;
+bones.rUpperArm.rotation.x = 0.14 - 0.35 * env;
+bones.rUpperArm.rotation.y = 0.15 + 0.55 * env;
+bones.rLowerArm.rotation.x = -0.15 * (1 - env);
+bones.rLowerArm.rotation.y = 0.38 + 1.45 * env;
+bones.rLowerArm.rotation.z = (-0.95 + waveOsc * 0.25) * env;
+const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
+bones.rHand.rotation.x = -0.12 * (1 - env);
+bones.rHand.rotation.y = -0.25 - 0.15 * env;
+bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
+headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
+extraJoy = 0.60 * env;
+if (humRef) curlRightFingers(humRef, 1 - 0.85 * env);
+} else if (currentAnim === 'stretch' && bones.rUpperArm && bones.rLowerArm) {
+const env = smoothRaiseEnvelope(animProgress);
+bones.rUpperArm.rotation.z = 1.14 - 0.85 * env;
+bones.rUpperArm.rotation.x = 0.14 - 0.35 * env;
+bones.rLowerArm.rotation.y = 0.38 + 0.65 * env;
+} else {
 if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
 if (bones.rUpperArm) { bones.rUpperArm.rotation.x = 0.14; bones.rUpperArm.rotation.y = 0.15; bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02; }
 if (bones.rLowerArm) { bones.rLowerArm.rotation.x = -0.15; bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03; bones.rLowerArm.rotation.z = 0; }
@@ -793,11 +953,13 @@ if (bones.rHand) { bones.rHand.rotation.x = -0.12; bones.rHand.rotation.y = -0.2
 if (bones.head) { bones.head.rotation.y = headY; bones.head.rotation.x = headX; bones.head.rotation.z = headZ; }
 let blinkVal = 0;
 if (t >= nextBlinkTime) { const blinkPhase = (t - nextBlinkTime) / 0.16; if (blinkPhase < 1.0) blinkVal = Math.sin(blinkPhase * Math.PI); else nextBlinkTime = t + 2.5 + Math.random() * 3.0; }
+if (forceEyesClosed) blinkVal = 1.0;
 setVrm(currentVrm, 'blink', 'Blink', blinkVal);
 if (isSpeaking) {
 setVrm(currentVrm, 'aa', 'A', Math.max(0, Math.sin(t * 15.5)) * 0.78); setVrm(currentVrm, 'oh', 'O', Math.max(0, Math.cos(t * 11.2)) * 0.45); setVrm(currentVrm, 'ee', 'E', Math.max(0, Math.sin(t * 8.7 + 1.2)) * 0.35); setVrm(currentVrm, 'happy', 'Joy', Math.max(0.38, extraJoy));
 } else {
-setVrm(currentVrm, 'aa', 'A', 0); setVrm(currentVrm, 'oh', 'O', 0); setVrm(currentVrm, 'ee', 'E', 0); setVrm(currentVrm, 'happy', 'Joy', Math.max(0.20, extraJoy));
+setVrm(currentVrm, 'aa', 'A', 0); setVrm(currentVrm, 'oh', 'O', 0); setVrm(currentVrm, 'ee', 'E', 0);
+setVrm(currentVrm, 'happy', 'Joy', isNightMode ? 0.12 : Math.max(0.20, extraJoy));
 }
 currentVrm.update(dt);
 }
