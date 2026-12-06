@@ -232,7 +232,7 @@ function normalizePlain(str) {
 let s = str.toLowerCase();
 if (s.normalize) s = s.normalize('NFD');
 let out = '';
-const punct = "?!.,;:'"(){}";
+const punct = '?!.,;:\'\u0022(){}';
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
