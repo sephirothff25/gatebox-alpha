@@ -1,4 +1,4 @@
-Compagnon vocal sur mobile
+Compagnon vocal sur mobile basé sur le personnage Hatsune Miku
 
 Prévu pour fonctionner sur mobile android dans une holobox DIY (Non testé sur IOS, fichiers pour fabriquer la holobox dispo prochainement)
 UNIQUEMENT EN FRANCAIS pour le moment
