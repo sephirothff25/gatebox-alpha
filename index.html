@@ -1639,7 +1639,7 @@ if (e.target.closest('#hud') || e.target.closest('#mediaBar')) return;
 document.body.classList.toggle('fullscreen-clean');
 });
 // =========================================================
-// 9. SCENE 3D THREE.JS + CHARGEMENT MIKU.VRM
+// 9. SCENE 3D THREE.JS + CHARGEMENT AVATAR.VRM
 // =========================================================
 if (typeof THREE === 'undefined') {
 statusEl.textContent = 'Erreur : three.min.js non charge';
@@ -1703,9 +1703,9 @@ vrm.blendShapeProxy.setValue(preset, val);
 }
 const loader = new THREE.GLTFLoader();
 if (THREE.VRM && typeof THREE.VRM.from === 'function') {
-statusEl.textContent = 'Chargement de miku.vrm...';
+statusEl.textContent = 'Chargement de avatar.vrm...';
 loader.load(
-'miku.vrm',
+'avatar.vrm',
 async (gltf) => {
 try {
 const vrm = await THREE.VRM.from(gltf);
@@ -1738,11 +1738,11 @@ statusEl.textContent = 'Erreur VRM : ' + e.message;
 (xhr) => {
 if (xhr.total > 0) {
 const pct = Math.round((xhr.loaded / xhr.total) * 100);
-statusEl.textContent = 'Chargement miku.vrm : ' + pct + '%';
+statusEl.textContent = 'Chargement avatar.vrm : ' + pct + '%';
 }
 },
 () => {
-statusEl.textContent = 'Impossible de charger miku.vrm';
+statusEl.textContent = 'Impossible de charger avatar.vrm';
 }
 );
 }
