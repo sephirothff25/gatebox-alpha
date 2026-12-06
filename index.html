@@ -376,7 +376,7 @@ if (s.normalize) {
 s = s.normalize('NFD');
 }
 let out = '';
-const punct = '?!.,;:\'"()[]{}';
+const punct = '?!.,;:'"()[]{}';
 for (let i = 0; i < s.length; i++) {
 const code = s.charCodeAt(i);
 if (code >= 0x0300 && code <= 0x036f) continue;
@@ -994,7 +994,7 @@ list: 'search',
 srsearch: topic,
 srlimit: 1,
 format: 'json',
-origin: '*'
+origin: ''
 });
 const searchData = await getJsonXHR(searchUrl);
 const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
@@ -1013,7 +1013,7 @@ explaintext: 1,
 redirects: 1,
 titles: bestTitle,
 format: 'json',
-origin: '*'
+origin: ''
 });
 const extractData = await getJsonXHR(extractUrl);
 const pages = (extractData && extractData.query && extractData.query.pages)
@@ -1084,7 +1084,7 @@ let cleaned = low
 .split('moins').join('-')
 .split(',').join('.');
 let expr = '';
-const allowed = '0123456789+*/.-';
+const allowed = '0123456789+/.-';
 for (let i = 0; i < cleaned.length; i++) {
 const ch = cleaned.charAt(i);
 if (allowed.indexOf(ch) !== -1) expr += ch;
@@ -1094,7 +1094,7 @@ let opIdx = -1;
 let opChar = '';
 for (let i = 1; i < expr.length; i++) {
 const c = expr.charAt(i);
-if (c === '+' || c === '-' || c === '*' || c === '/') {
+if (c === '+' || c === '-' || c === '' || c === '/') {
 opIdx = i;
 opChar = c;
 break;
@@ -1250,6 +1250,14 @@ if (!txt) return;
 sayInput.value = '';
 processQuestion(txt, false);
 });
+sayInput.addEventListener('keydown', (e) => {
+if (e.key === 'Enter') {
+const txt = sayInput.value.trim();
+if (!txt) return;
+sayInput.value = '';
+processQuestion(txt, false);
+}
+});
 // =========================================================
 // 7. ECOUTE CALME DU MOT-CLE "MIKU"
 // =========================================================
@@ -1330,7 +1338,7 @@ statusEl.textContent = 'Micro coupe';
 }
 });
 // =========================================================
-// 8. SCENE 3D VRM (-10% DE TAILLE) & ANIMATIONS EXPRESSIVES
+// 8. SCENE 3D VRM & ANIMATIONS EXPRESSIVES FLUIDES
 // =========================================================
 const GLTFLoaderCtor = THREE.GLTFLoader || window.GLTFLoader;
 const VrmNs = window.THREE_VRM || THREE;
@@ -1341,7 +1349,7 @@ camera.position.set(0, 0.72, 3.30);
 camera.lookAt(0, 0.68, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 stage.appendChild(renderer.domElement);
 scene.add(new THREE.AmbientLight(0xffffff, 1.4));
@@ -1349,15 +1357,15 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 const ringInner = new THREE.Mesh(
-  new THREE.RingGeometry(0.34, 0.37, 64),
-  new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
+new THREE.RingGeometry(0.34, 0.37, 64),
+new THREE.MeshBasicMaterial({ color: 0x00d9ff, side: THREE.DoubleSide })
 );
 ringInner.rotation.x = -Math.PI / 2;
 ringInner.position.y = 0.005;
 scene.add(ringInner);
 const ringOuter = new THREE.Mesh(
-  new THREE.RingGeometry(0.43, 0.45, 64),
-  new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+new THREE.RingGeometry(0.43, 0.45, 64),
+new THREE.MeshBasicMaterial({ color: 0x0077ff, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
 );
 ringOuter.rotation.x = -Math.PI / 2;
 ringOuter.position.y = 0.003;
@@ -1393,7 +1401,7 @@ document.exitFullscreen().catch(() => {});
 } else {
 const tapAnims = ['wave', 'happyJump', 'nod'];
 const pick = tapAnims[Math.floor(Math.random() * tapAnims.length)];
-triggerAnimation(pick, 2.2);
+triggerAnimation(pick, 2.5);
 }
 }
 lastTap = now;
@@ -1406,6 +1414,20 @@ const l3 = hum.getNormalizedBoneNode('left' + fingerName + 'Distal');
 if (l1) l1.rotation.z = -a1;
 if (l2) l2.rotation.z = -a2;
 if (l3) l3.rotation.z = -a3;
+const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
+const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
+const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
+if (r1) r1.rotation.z = a1;
+if (r2) r2.rotation.z = a2;
+if (r3) r3.rotation.z = a3;
+}
+function curlRightFingers(hum, factor) {
+curlFingerRightOnly(hum, 'Index', 0.25 * factor, 0.30 * factor, 0.20 * factor);
+curlFingerRightOnly(hum, 'Middle', 0.32 * factor, 0.38 * factor, 0.25 * factor);
+curlFingerRightOnly(hum, 'Ring', 0.38 * factor, 0.44 * factor, 0.30 * factor);
+curlFingerRightOnly(hum, 'Little', 0.45 * factor, 0.50 * factor, 0.35 * factor);
+}
+function curlFingerRightOnly(hum, fingerName, a1, a2, a3) {
 const r1 = hum.getNormalizedBoneNode('right' + fingerName + 'Proximal');
 const r2 = hum.getNormalizedBoneNode('right' + fingerName + 'Intermediate');
 const r3 = hum.getNormalizedBoneNode('right' + fingerName + 'Distal');
@@ -1442,37 +1464,29 @@ if (!humRef) return;
 if (bones.hips) bones.hips.rotation.z = 0.025;
 if (bones.spine) { bones.spine.rotation.z = -0.02; bones.spine.rotation.x = 0; }
 if (bones.chest) { bones.chest.rotation.x = 0; }
-if (bones.lShoulder) bones.lShoulder.rotation.z = -0.06;
-if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
+if (bones.lShoulder) {
+bones.lShoulder.rotation.set(0, 0, -0.06);
+}
+if (bones.rShoulder) {
+bones.rShoulder.rotation.set(0, 0, 0.06);
+}
 if (bones.lUpperArm) {
-bones.lUpperArm.rotation.z = -1.14;
-bones.lUpperArm.rotation.x = 0.14;
-bones.lUpperArm.rotation.y = -0.15;
+bones.lUpperArm.rotation.set(0.14, -0.15, -1.14);
 }
 if (bones.rUpperArm) {
-bones.rUpperArm.rotation.z = 1.14;
-bones.rUpperArm.rotation.x = 0.14;
-bones.rUpperArm.rotation.y = 0.15;
+bones.rUpperArm.rotation.set(0.14, 0.15, 1.14);
 }
 if (bones.lLowerArm) {
-bones.lLowerArm.rotation.y = -0.38;
-bones.lLowerArm.rotation.x = -0.15;
-bones.lLowerArm.rotation.z = 0;
+bones.lLowerArm.rotation.set(-0.15, -0.38, 0);
 }
 if (bones.rLowerArm) {
-bones.rLowerArm.rotation.y = 0.38;
-bones.rLowerArm.rotation.x = -0.15;
-bones.rLowerArm.rotation.z = 0;
+bones.rLowerArm.rotation.set(-0.15, 0.38, 0);
 }
 if (bones.lHand) {
-bones.lHand.rotation.x = -0.12;
-bones.lHand.rotation.y = 0.25;
-bones.lHand.rotation.z = 0.12;
+bones.lHand.rotation.set(-0.12, 0.25, 0.12);
 }
 if (bones.rHand) {
-bones.rHand.rotation.x = -0.12;
-bones.rHand.rotation.y = -0.25;
-bones.rHand.rotation.z = -0.12;
+bones.rHand.rotation.set(-0.12, -0.25, -0.12);
 }
 relaxAllFingers(humRef);
 }
@@ -1509,7 +1523,7 @@ vrm.scene.scale.setScalar(0.80);
 scene.add(vrm.scene);
 }
 currentVrm = vrm;
-triggerAnimation('wave', 2.5);
+triggerAnimation('wave', 2.8);
 startStandbyMic();
 }
 loader.load(
@@ -1533,6 +1547,14 @@ vrm.expressionManager.setValue(name1, value);
 } else if (vrm.blendShapeProxy) {
 vrm.blendShapeProxy.setValue(name0, value);
 }
+}
+// Fonction d'amortissement doux (lever / baisser naturel)
+function smoothRaiseEnvelope(p) {
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const smooth = (x) => x * x * (3 - 2 * x);
+const up = smooth(clamp01(p / 0.22));
+const down = smooth(clamp01((1 - p) / 0.25));
+return up * down;
 }
 const clock = new THREE.Clock();
 let nextBlinkTime = 2.0;
@@ -1590,31 +1612,59 @@ currentVrm.scene.position.y = baseY;
 if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
 if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
 if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
+// Bras gauche (respiration douce continue)
+if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
+if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
+if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
+// Bras droit : salut naturel ou respiration au repos
+if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
+const env = smoothRaiseEnvelope(animProgress);
+const waveOsc = Math.sin(animProgress * Math.PI * 6);
+if (bones.rShoulder) {
+bones.rShoulder.rotation.z = 0.06 - 0.18 * env;
+}
+// Elevation naturelle du bras droit sur le cote (de 1.14 rad vers -0.45 rad)
+bones.rUpperArm.rotation.z = 1.14 - 1.59 * env;
+bones.rUpperArm.rotation.x = 0.14 - 0.32 * env;
+bones.rUpperArm.rotation.y = 0.15 - 0.25 * env;
+// Flexion naturelle du coude vers le haut + balancement lateral
+bones.rLowerArm.rotation.y = 0.38 * (1 - env);
+bones.rLowerArm.rotation.x = -0.15 * (1 - env);
+bones.rLowerArm.rotation.z = (-1.35 + waveOsc * 0.26) * env;
+// Poignet souple en decalage de phase avec l'avant-bras
+const wristOsc = Math.sin(animProgress * Math.PI * 6 - 0.6);
+bones.rHand.rotation.x = -0.12 * (1 - env);
+bones.rHand.rotation.y = -0.25 + 0.35 * env;
+bones.rHand.rotation.z = -0.12 * (1 - env) + wristOsc * 0.22 * env;
+// Inclinaison amicale de la tete et sourire
+headZ = 0.03 + 0.09 * env + waveOsc * 0.025 * env;
+extraJoy = 0.60 * env;
+// Ouverture progressive des doigts de la main droite
+if (humRef) {
+curlRightFingers(humRef, 1 - 0.85 * env);
+}
+} else {
+if (bones.rShoulder) bones.rShoulder.rotation.z = 0.06;
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.x = 0.14;
+bones.rUpperArm.rotation.y = 0.15;
+bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
+}
+if (bones.rLowerArm) {
+bones.rLowerArm.rotation.x = -0.15;
+bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
+bones.rLowerArm.rotation.z = 0;
+}
+if (bones.rHand) {
+bones.rHand.rotation.x = -0.12;
+bones.rHand.rotation.y = -0.25;
+bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
+}
+}
 if (bones.head) {
 bones.head.rotation.y = headY;
 bones.head.rotation.x = headX;
 bones.head.rotation.z = headZ;
-}
-if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.14 - Math.sin(t * 2.0) * 0.02;
-if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.14 + Math.sin(t * 2.0) * 0.02;
-if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4) * 0.03;
-if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
-if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
-if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
-if (currentAnim === 'wave' && bones.rUpperArm && bones.rLowerArm && bones.rHand) {
-const env = Math.sin(animProgress * Math.PI);
-bones.rUpperArm.rotation.z = 1.14 - 1.45 * env;
-bones.rUpperArm.rotation.x = 0.14 - 0.25 * env;
-bones.rLowerArm.rotation.y = 0.38 + 1.15 * env;
-bones.rLowerArm.rotation.z = Math.sin(t * 11.0) * 0.28 * env;
-bones.rHand.rotation.z = -0.12 + Math.sin(t * 11.0) * 0.22 * env;
-extraJoy = 0.55 * env;
-if (humRef) {
-curlFinger(humRef, 'Index', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Middle', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Ring', 0.05, 0.05, 0.05);
-curlFinger(humRef, 'Little', 0.05, 0.05, 0.05);
-}
 }
 let blinkVal = 0;
 if (t >= nextBlinkTime) {
