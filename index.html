@@ -974,7 +974,7 @@ speakFrench('Erreur meteo : ' + msg);
 }
 }
     // =========================================================
-    // 5. BASE DE CONNAISSANCES WIKIPEDIA (FR) - API REST + FALLBACK
+    // 5. BASE DE CONNAISSANCES WIKIPEDIA (FR) - JSONP SANS CORS
     // =========================================================
     function extractWikiTopic(rawQuery) {
       const stopWords = [
@@ -1005,6 +1005,36 @@ speakFrench('Erreur meteo : ' + msg);
       return summary;
     }
 
+    function wikiJsonp(paramsObj) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'wikiCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Delai Wikipedia depasse'));
+        }, 8000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = function(data) {
+          cleanup();
+          resolve(data);
+        };
+
+        const fullParams = Object.assign({ format: 'json', callback: cbName }, paramsObj);
+        script.src = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', fullParams);
+        script.onerror = function() {
+          cleanup();
+          reject(new Error('Connexion Wikipedia impossible'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
     async function handleWikipedia(rawQuery) {
       triggerAnimation('think', 2.4);
       const topic = extractWikiTopic(rawQuery);
@@ -1015,42 +1045,51 @@ speakFrench('Erreur meteo : ' + msg);
       statusEl.textContent = 'Recherche Wikipedia : ' + topic + '...';
 
       try {
-        // 1. Recherche du titre exact via OpenSearch (compatible CORS GitHub Pages)
-        const openUrl = buildApiUrl(['fr', 'wikipedia', 'org'], 'w/api.php', {
-          action: 'opensearch',
-          search: topic,
-          limit: 1,
-          namespace: 0,
-          format: 'json',
-          origin: '*'
+        // 1. Recherche du meilleur article correspondant
+        const searchData = await wikiJsonp({
+          action: 'query',
+          list: 'search',
+          srsearch: topic,
+          srlimit: 1
         });
-        const openRes = await fetch(openUrl);
-        const openData = await openRes.json();
-        const bestTitle = (Array.isArray(openData) && Array.isArray(openData[1]) && openData[1][0])
-          ? openData[1][0]
-          : topic;
 
-        // 2. Recuperation du resume via l'API REST officielle de Wikipedia
-        const encodedTitle = encodeURIComponent(bestTitle.split(' ').join('_'));
-        const restUrl = 'https://wikipedia.org' + encodedTitle;
-        const restRes = await fetch(restUrl);
+        const hits = (searchData && searchData.query && Array.isArray(searchData.query.search))
+          ? searchData.query.search
+          : [];
 
-        if (!restRes.ok) {
+        if (!hits.length) {
           triggerAnimation('surprised', 2.0);
           speakFrench("Je n'ai trouve aucun article sur Wikipedia concernant " + topic + ".");
           return;
         }
 
-        const pageData = await restRes.json();
-        if (pageData.type === 'disambiguation') {
-          speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
-          return;
+        const bestTitle = hits[0].title;
+
+        // 2. Recuperation de l'introduction de l'article
+        const extractData = await wikiJsonp({
+          action: 'query',
+          prop: 'extracts',
+          exintro: 1,
+          explaintext: 1,
+          redirects: 1,
+          titles: bestTitle
+        });
+
+        const pages = (extractData && extractData.query && extractData.query.pages)
+          ? extractData.query.pages
+          : {};
+
+        let rawText = '';
+        for (const pageId in pages) {
+          if (Object.prototype.hasOwnProperty.call(pages, pageId) && pages[pageId].extract) {
+            rawText = pages[pageId].extract;
+            break;
+          }
         }
 
-        const summary = cleanWikiExtract(pageData.extract || '');
-        if (!summary) {
-          triggerAnimation('surprised', 2.0);
-          speakFrench("Je n'ai pas trouve de resume exploitable pour " + bestTitle + ".");
+        const summary = cleanWikiExtract(rawText);
+        if (!summary || summary.toLowerCase().includes('peut faire reference a')) {
+          speakFrench("J'ai trouve plusieurs sujets pour " + bestTitle + ". Pouvez-vous preciser votre demande ?");
           return;
         }
 
