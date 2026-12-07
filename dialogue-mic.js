@@ -165,7 +165,7 @@ function processQuestion(rawText, fromVoice = false) {
   }
   if (low.startsWith('bonjour') || low.startsWith('salut') || low.startsWith('coucou') || low.startsWith('bonsoir') || low.includes('au revoir')) {
     triggerAnimation('wave', 2.8);
-    speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule Gatebox.");
+    speakFrench("Bonjour ! Je suis ravie de vous retrouver dans ma capsule holographique.");
     return;
   }
   if (low.includes('tu es belle') || low.includes("t'es belle") || low.includes('mignonne') || low.includes('geniale') || low.includes('super') || low.includes('adore') || low.includes('aime')) {
@@ -190,7 +190,7 @@ function processQuestion(rawText, fromVoice = false) {
   }
   if (low.includes('qui es-tu') || low.includes('qui es tu') || low.includes('ton nom') || low.includes('presente-toi')) {
     triggerAnimation('handsOnHips', 2.6);
-    speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre Gatebox.");
+    speakFrench("Je suis Hatsune Miku, votre assistante holographique personnelle dans votre capsule holographique.");
     return;
   }
   if (low.includes('quelle heure') || low === 'heure') {
@@ -276,7 +276,7 @@ function startStandbyMic() {
       const cand = resultList[a].transcript || '';
       const normCand = normalizePlain(cand);
       if (
-normCand.includes('miku') || normCand.includes('mikou') ||
+        normCand.includes('miku') || normCand.includes('mikou') ||
 normCand.includes('micou') || normCand.includes('miko') ||
 normCand.includes('mickey') || normCand.includes('mi cou')
 ) {
