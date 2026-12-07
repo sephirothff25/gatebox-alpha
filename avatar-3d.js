@@ -22,18 +22,104 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 
+// =========================================================
+// RUBAN HORAIRE HOLOGRAPHIQUE 3D ORBITAL
+// =========================================================
+const clockCanvas = document.createElement('canvas');
+clockCanvas.width = 2048;
+clockCanvas.height = 192;
+const clockCtx = clockCanvas.getContext('2d');
+
+const clockTexture = new THREE.CanvasTexture(clockCanvas);
+clockTexture.wrapS = THREE.RepeatWrapping;
+clockTexture.wrapT = THREE.ClampToEdgeWrapping;
+clockTexture.minFilter = THREE.LinearFilter;
+
+const clockBandMat = new THREE.MeshBasicMaterial({
+  map: clockTexture,
+  transparent: true,
+  opacity: 0.92,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending
+});
+
+const clockBandGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.125, 96, 1, true);
+const clockBandMesh = new THREE.Mesh(clockBandGeo, clockBandMat);
+clockBandMesh.position.y = 0.08;
+clockBandMesh.rotation.z = 0.04;
+scene.add(clockBandMesh);
+
+let lastClockStamp = '';
+function update3DClockTexture(forceRedraw) {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const dateStr = now.toLocaleDateString('fr-FR', {
+    weekday: 'short', day: 'numeric', month: 'short'
+  }).toUpperCase();
+
+  const stamp = hh + ':' + mm + ':' + ss + '|' + dateStr + '|' + (isNightMode ? 'N' : 'D');
+  if (!forceRedraw && stamp === lastClockStamp) return;
+  lastClockStamp = stamp;
+
+  const w = clockCanvas.width;
+  const h = clockCanvas.height;
+  clockCtx.clearRect(0, 0, w, h);
+
+  const mainColor = isNightMode ? '#4b86cc' : '#00e5ff';
+  const subColor = isNightMode ? '#76a9e6' : '#b8f6ff';
+
+  // Lignes holographiques superieure et inferieure
+  clockCtx.strokeStyle = mainColor;
+  clockCtx.lineWidth = 3;
+  clockCtx.globalAlpha = 0.55;
+  clockCtx.beginPath();
+  clockCtx.moveTo(0, 12);
+  clockCtx.lineTo(w, 12);
+  clockCtx.moveTo(0, h - 12);
+  clockCtx.lineTo(w, h - 12);
+  clockCtx.stroke();
+  clockCtx.globalAlpha = 1.0;
+
+  // Texte repete 2 fois sur la circonference du cylindre
+  clockCtx.textAlign = 'center';
+  clockCtx.textBaseline = 'middle';
+  clockCtx.shadowColor = mainColor;
+  clockCtx.shadowBlur = isNightMode ? 8 : 16;
+
+  for (let i = 0; i < 2; i++) {
+    const cx = w * (0.25 + i * 0.5);
+
+    clockCtx.font = 'bold 74px system-ui, -apple-system, sans-serif';
+    clockCtx.fillStyle = '#ffffff';
+    clockCtx.fillText(hh + ':' + mm + ':' + ss, cx - 150, h * 0.52);
+
+    clockCtx.font = 'bold 38px system-ui, -apple-system, sans-serif';
+    clockCtx.fillStyle = subColor;
+    clockCtx.fillText('•  ' + dateStr, cx + 195, h * 0.53);
+  }
+
+  clockTexture.needsUpdate = true;
+}
+update3DClockTexture(true);
+
 window.updateSceneLighting = function(night) {
   if (night) {
     ambientLight.color.setHex(0x6e9cd4);
     ambientLight.intensity = 0.65;
     dirLight.color.setHex(0x8cb8eb);
     dirLight.intensity = 0.55;
+    clockBandMat.opacity = 0.65;
   } else {
     ambientLight.color.setHex(0xffffff);
     ambientLight.intensity = 1.4;
     dirLight.color.setHex(0xffffff);
     dirLight.intensity = 1.2;
+    clockBandMat.opacity = 0.92;
   }
+  update3DClockTexture(true);
 };
 if (isNightMode) window.updateSceneLighting(true);
 
@@ -208,94 +294,90 @@ function onAvatarLoaded(gltf) {
   if (hum) {
     bones = {
       hips: hum.getNormalizedBoneNode('hips'),
-      spine: hum.getNormalizedBoneNode('spine'),
-      chest: hum.getNormalizedBoneNode('chest'),
-      neck: hum.getNormalizedBoneNode('neck'),
-      head: hum.getNormalizedBoneNode('head'),
-      lShoulder: hum.getNormalizedBoneNode('leftShoulder'),
-      rShoulder: hum.getNormalizedBoneNode('rightShoulder'),
-      lUpperArm: hum.getNormalizedBoneNode('leftUpperArm'),
-      rUpperArm: hum.getNormalizedBoneNode('rightUpperArm'),
-      lLowerArm: hum.getNormalizedBoneNode('leftLowerArm'),
-      rLowerArm: hum.getNormalizedBoneNode('rightLowerArm'),
-      lHand: hum.getNormalizedBoneNode('leftHand'),
-      rHand: hum.getNormalizedBoneNode('rightHand')
-    };
-    applyRestPose();
-  }
-  if (vrm && vrm.lookAt) {
-    vrm.lookAt.target = camera;
-  }
-  if (vrm && vrm.scene) {
-    vrm.scene.scale.setScalar(0.80);
-    scene.add(vrm.scene);
-  }
-  currentVrm = vrm;
-  nextIdleAnimTime = 7.0;
-  triggerAnimation('wave', 2.6);
-  startStandbyMic();
+spine: hum.getNormalizedBoneNode('spine'),
+chest: hum.getNormalizedBoneNode('chest'),
+neck: hum.getNormalizedBoneNode('neck'),
+head: hum.getNormalizedBoneNode('head'),
+lShoulder: hum.getNormalizedBoneNode('leftShoulder'),
+rShoulder: hum.getNormalizedBoneNode('rightShoulder'),
+lUpperArm: hum.getNormalizedBoneNode('leftUpperArm'),
+rUpperArm: hum.getNormalizedBoneNode('rightUpperArm'),
+lLowerArm: hum.getNormalizedBoneNode('leftLowerArm'),
+rLowerArm: hum.getNormalizedBoneNode('rightLowerArm'),
+lHand: hum.getNormalizedBoneNode('leftHand'),
+rHand: hum.getNormalizedBoneNode('rightHand')
+};
+applyRestPose();
 }
-
+if (vrm && vrm.lookAt) {
+vrm.lookAt.target = camera;
+}
+if (vrm && vrm.scene) {
+vrm.scene.scale.setScalar(0.80);
+scene.add(vrm.scene);
+}
+currentVrm = vrm;
+nextIdleAnimTime = 7.0;
+triggerAnimation('wave', 2.6);
+startStandbyMic();
+}
 loader.load(
-  'avatar.vrm',
-  onAvatarLoaded,
-  (progress) => {
-    if (progress.total > 0) {
-      const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-      statusEl.textContent = 'Chargement Miku : ' + pct + ' %';
-    }
-  },
-  () => {
-    loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
-      statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
-    });
-  }
+'avatar.vrm',
+onAvatarLoaded,
+(progress) => {
+if (progress.total > 0) {
+const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
+statusEl.textContent = 'Chargement Miku : ' + pct + ' %';
+}
+},
+() => {
+loader.load('avatar.glb', onAvatarLoaded, undefined, () => {
+statusEl.textContent = 'Erreur chargement modele 3D (avatar.vrm / avatar.glb introuvable)';
+});
+}
 );
-
 function setVrm(vrm, name1, name0, value) {
-  if (vrm.expressionManager) {
-    vrm.expressionManager.setValue(name1, value);
-  } else if (vrm.blendShapeProxy) {
-    vrm.blendShapeProxy.setValue(name0, value);
-  }
+if (vrm.expressionManager) {
+vrm.expressionManager.setValue(name1, value);
+} else if (vrm.blendShapeProxy) {
+vrm.blendShapeProxy.setValue(name0, value);
 }
-
+}
 function smoothEnvelope(p, riseRatio = 0.25, fallRatio = 0.28) {
-  const rise = Math.min(1, p / riseRatio);
-  const fall = Math.min(1, (1 - p) / fallRatio);
-  const raw = Math.min(rise, fall);
-  return raw * raw * (3 - 2 * raw);
+const rise = Math.min(1, p / riseRatio);
+const fall = Math.min(1, (1 - p) / fallRatio);
+const raw = Math.min(rise, fall);
+return raw * raw * (3 - 2 * raw);
 }
-
 const clock = new THREE.Clock();
 let nextBlinkTime = 2.0;
-
 function animate() {
-  requestAnimationFrame(animate);
-  const dt = clock.getDelta();
-  const t = clock.elapsedTime;
-  const nowSec = performance.now() / 1000;
-
-  if (currentVrm && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
-    const idlePool = [
-      { name: 'idleLookAround', dur: 3.6 },
-      { name: 'idleStretch', dur: 3.4 },
-      { name: 'idleHandsHips', dur: 3.8 },
-      { name: 'idleSway', dur: 3.8 },
-      { name: 'idleCurious', dur: 3.0 },
-      { name: 'winkCheer', dur: 2.4 }
-    ];
-    let choice = idlePool[Math.floor(Math.random() * idlePool.length)];
-    if (choice.name === lastIdlePick) {
-      choice = idlePool[(idlePool.indexOf(choice) + 1) % idlePool.length];
-    }
-    lastIdlePick = choice.name;
-    triggerAnimation(choice.name, choice.dur);
-    nextIdleAnimTime = t + choice.dur + 6.5 + Math.random() * 6.5;
-  }
-
-  let animProgress = 0;
-  if (currentAnim) {
+requestAnimationFrame(animate);
+const dt = clock.getDelta();
+const t = clock.elapsedTime;
+const nowSec = performance.now() / 1000;
+// Mise a jour et rotation continue du ruban horaire 3D autour de Miku
+update3DClockTexture(false);
+clockBandMesh.rotation.y = -t * 0.42;
+if (currentVrm && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
+const idlePool = [
+{ name: 'idleLookAround', dur: 3.6 },
+{ name: 'idleStretch', dur: 3.4 },
+{ name: 'idleHandsHips', dur: 3.8 },
+{ name: 'idleSway', dur: 3.8 },
+{ name: 'idleCurious', dur: 3.0 },
+{ name: 'winkCheer', dur: 2.4 }
+];
+let choice = idlePool[Math.floor(Math.random() * idlePool.length)];
+if (choice.name === lastIdlePick) {
+choice = idlePool[(idlePool.indexOf(choice) + 1) % idlePool.length];
+}
+lastIdlePick = choice.name;
+triggerAnimation(choice.name, choice.dur);
+nextIdleAnimTime = t + choice.dur + 6.5 + Math.random() * 6.5;
+}
+let animProgress = 0;
+if (currentAnim) {
 const elapsed = nowSec - animStartTime;
 if (elapsed >= animDuration) {
 currentAnim = null;
