@@ -105,6 +105,44 @@ function update3DClockTexture(forceRedraw) {
 }
 update3DClockTexture(true);
 
+// =========================================================
+// PARTICULES HOLOGRAPHIQUES "z Z z" AU-DESSUS DE LA TETE
+// =========================================================
+function createZzzTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#66b3ff';
+  ctx.shadowBlur = 18;
+  ctx.font = 'italic bold 82px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#cbe6ff';
+  ctx.fillText('Z', 64, 68);
+  return new THREE.CanvasTexture(c);
+}
+
+const zzzTexture = createZzzTexture();
+const zzzSprites = [];
+for (let i = 0; i < 3; i++) {
+  const mat = new THREE.SpriteMaterial({
+    map: zzzTexture,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const spr = new THREE.Sprite(mat);
+  spr.visible = false;
+  scene.add(spr);
+  zzzSprites.push({
+    sprite: spr,
+    phaseOffset: i / 3
+  });
+}
+
 window.updateSceneLighting = function(night) {
   clockBandMesh.visible = Boolean(night);
   if (night) {
@@ -118,6 +156,9 @@ window.updateSceneLighting = function(night) {
     ambientLight.intensity = 1.4;
     dirLight.color.setHex(0xffffff);
     dirLight.intensity = 1.2;
+    for (let i = 0; i < zzzSprites.length; i++) {
+      zzzSprites[i].sprite.visible = false;
+    }
   }
 };
 window.updateSceneLighting(isNightMode);
@@ -253,48 +294,47 @@ function applyRestPose() {
   if (bones.lUpperArm) {
     bones.lUpperArm.rotation.z = -1.14;
     bones.lUpperArm.rotation.x = 0.14;
-    bones.lUpperArm.rotation.y = -0.15;
-  }
-  if (bones.rUpperArm) {
-    bones.rUpperArm.rotation.z = 1.14;
-    bones.rUpperArm.rotation.x = 0.14;
-    bones.rUpperArm.rotation.y = 0.15;
-  }
-  if (bones.lLowerArm) {
-    bones.lLowerArm.rotation.y = -0.38;
-    bones.lLowerArm.rotation.x = -0.15;
-    bones.lLowerArm.rotation.z = 0;
-  }
-  if (bones.rLowerArm) {
-    bones.rLowerArm.rotation.y = 0.38;
-    bones.rLowerArm.rotation.x = -0.15;
-    bones.rLowerArm.rotation.z = 0;
-  }
-  if (bones.lHand) {
-    bones.lHand.rotation.x = -0.12;
-    bones.lHand.rotation.y = 0.25;
-    bones.lHand.rotation.z = 0.12;
-  }
-  if (bones.rHand) {
-    bones.rHand.rotation.x = -0.12;
-    bones.rHand.rotation.y = -0.25;
-    bones.rHand.rotation.z = -0.12;
-  }
-  relaxAllFingers(humRef);
+bones.lUpperArm.rotation.y = -0.15;
 }
-
+if (bones.rUpperArm) {
+bones.rUpperArm.rotation.z = 1.14;
+bones.rUpperArm.rotation.x = 0.14;
+bones.rUpperArm.rotation.y = 0.15;
+}
+if (bones.lLowerArm) {
+bones.lLowerArm.rotation.y = -0.38;
+bones.lLowerArm.rotation.x = -0.15;
+bones.lLowerArm.rotation.z = 0;
+}
+if (bones.rLowerArm) {
+bones.rLowerArm.rotation.y = 0.38;
+bones.rLowerArm.rotation.x = -0.15;
+bones.rLowerArm.rotation.z = 0;
+}
+if (bones.lHand) {
+bones.lHand.rotation.x = -0.12;
+bones.lHand.rotation.y = 0.25;
+bones.lHand.rotation.z = 0.12;
+}
+if (bones.rHand) {
+bones.rHand.rotation.x = -0.12;
+bones.rHand.rotation.y = -0.25;
+bones.rHand.rotation.z = -0.12;
+}
+relaxAllFingers(humRef);
+}
 function onAvatarLoaded(gltf) {
-  const vrm = gltf.userData.vrm;
-  if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
-    VrmNs.VRMUtils.rotateVRM0(vrm);
-  }
-  const hum = vrm ? vrm.humanoid : null;
-  humRef = hum;
-  if (hum) {
-    bones = {
-      hips: hum.getNormalizedBoneNode('hips'),
-      spine: hum.getNormalizedBoneNode('spine'),
-      chest: hum.getNormalizedBoneNode('chest'),
+const vrm = gltf.userData.vrm;
+if (vrm && VrmNs.VRMUtils && VrmNs.VRMUtils.rotateVRM0) {
+VrmNs.VRMUtils.rotateVRM0(vrm);
+}
+const hum = vrm ? vrm.humanoid : null;
+humRef = hum;
+if (hum) {
+bones = {
+hips: hum.getNormalizedBoneNode('hips'),
+spine: hum.getNormalizedBoneNode('spine'),
+chest: hum.getNormalizedBoneNode('chest'),
 neck: hum.getNormalizedBoneNode('neck'),
 head: hum.getNormalizedBoneNode('head'),
 lShoulder: hum.getNormalizedBoneNode('leftShoulder'),
@@ -359,7 +399,29 @@ if (isNightMode) {
 update3DClockTexture(false);
 clockBandMesh.rotation.y = -t * 0.42;
 }
-if (currentVrm && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
+const isAwake = Date.now() < awakeUntil;
+const isSleeping = isNightMode && !isSpeaking && !isMusicPlaying && !currentAnim && !isAwake;
+// Animation des petits "z Z z" flottants au-dessus de sa tete pendant le sommeil
+for (let i = 0; i < zzzSprites.length; i++) {
+const item = zzzSprites[i];
+if (isSleeping && currentVrm) {
+item.sprite.visible = true;
+const p = ((t * 0.34) + item.phaseOffset) % 1.0;
+const fade = Math.sin(p * Math.PI);
+const scale = 0.045 + p * 0.055;
+item.sprite.scale.set(scale, scale, 1);
+item.sprite.position.set(
+0.10 + p * 0.13 + Math.sin(t * 2.2 + i * 1.5) * 0.015,
+1.27 + p * 0.22,
+0.05
+);
+item.sprite.material.opacity = fade * 0.88;
+} else {
+item.sprite.visible = false;
+}
+}
+// En sommeil, on desactive les animations de veille agitees
+if (currentVrm && !isSleeping && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
 const idlePool = [
 { name: 'idleLookAround', dur: 3.6 },
 { name: 'idleStretch', dur: 3.4 },
@@ -386,12 +448,11 @@ applyRestPose();
 animProgress = elapsed / animDuration;
 }
 }
-const isAwake = Date.now() < awakeUntil;
 ringInner.material.color.setHex(
 isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : (isNightMode ? 0x265999 : 0x00d9ff)))
 );
 ringOuter.material.opacity = isNightMode ? 0.35 : 0.7;
-const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : 2.5)) * 0.03;
+const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : (isSleeping ? 1.2 : 2.5))) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
 applyRestPose();
@@ -406,6 +467,28 @@ let exprRelaxed = isNightMode ? 0.35 : 0;
 let exprAngry = 0;
 let winkLeft = 0;
 let mouthSmileO = 0;
+if (isSleeping) {
+// Respiration lente et profonde de sommeil
+const breath = Math.sin(t * 1.15);
+baseY = breath * 0.0035;
+sceneYawOffset = Math.sin(t * 0.25) * 0.02;
+headX = 0.14 + breath * 0.025;
+headY = -0.05 + Math.sin(t * 0.35) * 0.025;
+headZ = 0.13 + Math.sin(t * 0.4) * 0.02;
+exprHappy = 0.28;
+exprRelaxed = 0.65;
+mouthSmileO = Math.max(0, breath) * 0.18;
+if (bones.spine) bones.spine.rotation.x = 0.03 + breath * 0.02;
+if (bones.chest) bones.chest.rotation.x = 0.04 + breath * 0.035;
+if (bones.neck) {
+bones.neck.rotation.x = 0.05;
+bones.neck.rotation.z = 0.04;
+}
+if (bones.lUpperArm) bones.lUpperArm.rotation.z = -1.16 - breath * 0.025;
+if (bones.rUpperArm) bones.rUpperArm.rotation.z = 1.16 + breath * 0.025;
+if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.44;
+if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.44;
+} else {
 if (bones.spine) bones.spine.rotation.x = Math.sin(t * 2.0) * 0.015;
 if (bones.chest) bones.chest.rotation.x = Math.sin(t * 2.0 - 0.3) * 0.025;
 if (bones.neck) bones.neck.rotation.y = Math.sin(t * 0.65) * 0.04;
@@ -415,6 +498,7 @@ if (bones.lLowerArm) bones.lLowerArm.rotation.y = -0.38 - Math.sin(t * 2.0 - 0.4
 if (bones.rLowerArm) bones.rLowerArm.rotation.y = 0.38 + Math.sin(t * 2.0 - 0.4) * 0.03;
 if (bones.lHand) bones.lHand.rotation.z = 0.12 + Math.sin(t * 1.7) * 0.04;
 if (bones.rHand) bones.rHand.rotation.z = -0.12 - Math.sin(t * 1.7) * 0.04;
+}
 if (isMusicPlaying && !currentAnim) {
 baseY += Math.abs(Math.sin(t * 4.2)) * 0.015;
 headZ = Math.sin(t * 4.2) * 0.10;
@@ -614,7 +698,10 @@ bones.head.rotation.x = headX;
 bones.head.rotation.z = headZ;
 }
 let blinkVal = 0;
-if (t >= nextBlinkTime) {
+if (isSleeping) {
+// Yeux completement fermes pendant le sommeil
+blinkVal = 1.0;
+} else if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
 if (blinkPhase < 1.0) {
 blinkVal = Math.sin(blinkPhase * Math.PI);
@@ -622,7 +709,7 @@ blinkVal = Math.sin(blinkPhase * Math.PI);
 nextBlinkTime = t + 2.5 + Math.random() * 3.0;
 }
 }
-if (winkLeft > 0.01) {
+if (!isSleeping && winkLeft > 0.01) {
 setVrm(currentVrm, 'blinkLeft', 'Blink_L', winkLeft);
 setVrm(currentVrm, 'blinkRight', 'Blink_R', blinkVal);
 setVrm(currentVrm, 'blink', 'Blink', 0);
