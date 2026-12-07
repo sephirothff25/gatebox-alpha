@@ -66,3 +66,7 @@ Fait coucou et se présente comme Hatsune Miku.
 Hoche la tête (nod) et répond "Avec grand plaisir !".
 - Autre phrase	N'importe quelle autre phrase	Hoche la tête et répond par l'une de ses 3 phrases de discussion génériques.
 
+6. Cycle jour/nuit
+
+Passe en cycle nuit de 23h à 7h automatiquement, s'endort et tamise la luminosité, affiche l'heure et la date.
+
