@@ -16,9 +16,10 @@ renderer.setPixelRatio(1);
 renderer.outputEncoding = THREE.sRGBEncoding;
 stage.appendChild(renderer.domElement);
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
+// Luminosite de base (mode jour = ancienne luminosite du mode nuit)
+const ambientLight = new THREE.AmbientLight(0x6e9cd4, 0.65);
 scene.add(ambientLight);
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+const dirLight = new THREE.DirectionalLight(0x8cb8eb, 0.55);
 dirLight.position.set(1, 2.5, 2);
 scene.add(dirLight);
 
@@ -38,7 +39,7 @@ clockTexture.minFilter = THREE.LinearFilter;
 const clockBandMat = new THREE.MeshBasicMaterial({
   map: clockTexture,
   transparent: true,
-  opacity: 0.75,
+  opacity: 0.42,
   side: THREE.DoubleSide,
   depthWrite: false,
   blending: THREE.AdditiveBlending
@@ -70,12 +71,12 @@ function update3DClockTexture(forceRedraw) {
   const h = clockCanvas.height;
   clockCtx.clearRect(0, 0, w, h);
 
-  const mainColor = '#4b86cc';
-  const subColor = '#76a9e6';
+  const mainColor = '#2b558a';
+  const subColor = '#4c78ad';
 
   clockCtx.strokeStyle = mainColor;
   clockCtx.lineWidth = 3;
-  clockCtx.globalAlpha = 0.55;
+  clockCtx.globalAlpha = 0.45;
   clockCtx.beginPath();
   clockCtx.moveTo(0, 12);
   clockCtx.lineTo(w, 12);
@@ -87,13 +88,13 @@ function update3DClockTexture(forceRedraw) {
   clockCtx.textAlign = 'center';
   clockCtx.textBaseline = 'middle';
   clockCtx.shadowColor = mainColor;
-  clockCtx.shadowBlur = 10;
+  clockCtx.shadowBlur = 6;
 
   for (let i = 0; i < 2; i++) {
     const cx = w * (0.25 + i * 0.5);
 
     clockCtx.font = 'bold 74px system-ui, -apple-system, sans-serif';
-    clockCtx.fillStyle = '#dcecff';
+    clockCtx.fillStyle = '#8cb4e0';
     clockCtx.fillText(hh + ':' + mm + ':' + ss, cx - 150, h * 0.52);
 
     clockCtx.font = 'bold 38px system-ui, -apple-system, sans-serif';
@@ -116,10 +117,10 @@ function createZzzTexture() {
   ctx.clearRect(0, 0, 128, 128);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#66b3ff';
-  ctx.shadowBlur = 18;
+  ctx.shadowColor = '#3a6ea8';
+  ctx.shadowBlur = 12;
   ctx.font = 'italic bold 82px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#cbe6ff';
+  ctx.fillStyle = '#89b4e3';
   ctx.fillText('Z', 64, 68);
   return new THREE.CanvasTexture(c);
 }
@@ -146,16 +147,18 @@ for (let i = 0; i < 3; i++) {
 window.updateSceneLighting = function(night) {
   clockBandMesh.visible = Boolean(night);
   if (night) {
+    // Mode nuit : tres sombre et reposant dans l'obscurite
+    ambientLight.color.setHex(0x3a5d8a);
+    ambientLight.intensity = 0.24;
+    dirLight.color.setHex(0x4c76ad);
+    dirLight.intensity = 0.18;
+    update3DClockTexture(true);
+  } else {
+    // Mode jour : ancienne luminosite du mode nuit
     ambientLight.color.setHex(0x6e9cd4);
     ambientLight.intensity = 0.65;
     dirLight.color.setHex(0x8cb8eb);
     dirLight.intensity = 0.55;
-    update3DClockTexture(true);
-  } else {
-    ambientLight.color.setHex(0xffffff);
-    ambientLight.intensity = 1.4;
-    dirLight.color.setHex(0xffffff);
-    dirLight.intensity = 1.2;
     for (let i = 0; i < zzzSprites.length; i++) {
       zzzSprites[i].sprite.visible = false;
     }
@@ -289,11 +292,10 @@ function applyRestPose() {
     bones.neck.rotation.z = 0;
   }
   if (bones.lShoulder) { bones.lShoulder.rotation.z = -0.06; bones.lShoulder.rotation.y = 0; }
-  if (bones.rShoulder) { bones.rShoulder.rotation.z = 0.06; bones.rShoulder.rotation.y = 0; }
-
-  if (bones.lUpperArm) {
-    bones.lUpperArm.rotation.z = -1.14;
-    bones.lUpperArm.rotation.x = 0.14;
+if (bones.rShoulder) { bones.rShoulder.rotation.z = 0.06; bones.rShoulder.rotation.y = 0; }
+if (bones.lUpperArm) {
+bones.lUpperArm.rotation.z = -1.14;
+bones.lUpperArm.rotation.x = 0.14;
 bones.lUpperArm.rotation.y = -0.15;
 }
 if (bones.rUpperArm) {
@@ -401,7 +403,6 @@ clockBandMesh.rotation.y = -t * 0.42;
 }
 const isAwake = Date.now() < awakeUntil;
 const isSleeping = isNightMode && !isSpeaking && !isMusicPlaying && !currentAnim && !isAwake;
-// Animation des petits "z Z z" flottants au-dessus de sa tete pendant le sommeil
 for (let i = 0; i < zzzSprites.length; i++) {
 const item = zzzSprites[i];
 if (isSleeping && currentVrm) {
@@ -415,12 +416,11 @@ item.sprite.position.set(
 1.27 + p * 0.22,
 0.05
 );
-item.sprite.material.opacity = fade * 0.88;
+item.sprite.material.opacity = fade * 0.50;
 } else {
 item.sprite.visible = false;
 }
 }
-// En sommeil, on desactive les animations de veille agitees
 if (currentVrm && !isSleeping && !currentAnim && !isSpeaking && !isMusicPlaying && t >= nextIdleAnimTime) {
 const idlePool = [
 { name: 'idleLookAround', dur: 3.6 },
@@ -449,9 +449,9 @@ animProgress = elapsed / animDuration;
 }
 }
 ringInner.material.color.setHex(
-isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : (isNightMode ? 0x265999 : 0x00d9ff)))
+isAwake ? 0x00ffaa : (isMusicPlaying ? 0xff44cc : (currentAnim === 'happyJump' ? 0xffaa00 : (isNightMode ? 0x132c4d : 0x265999)))
 );
-ringOuter.material.opacity = isNightMode ? 0.35 : 0.7;
+ringOuter.material.opacity = isNightMode ? 0.16 : 0.35;
 const pulse = 1 + Math.sin(t * (isSpeaking || isMusicPlaying ? 8.5 : (isSleeping ? 1.2 : 2.5))) * 0.03;
 ringInner.scale.set(pulse, pulse, 1);
 if (currentVrm) {
@@ -468,7 +468,6 @@ let exprAngry = 0;
 let winkLeft = 0;
 let mouthSmileO = 0;
 if (isSleeping) {
-// Respiration lente et profonde de sommeil
 const breath = Math.sin(t * 1.15);
 baseY = breath * 0.0035;
 sceneYawOffset = Math.sin(t * 0.25) * 0.02;
@@ -699,7 +698,6 @@ bones.head.rotation.z = headZ;
 }
 let blinkVal = 0;
 if (isSleeping) {
-// Yeux completement fermes pendant le sommeil
 blinkVal = 1.0;
 } else if (t >= nextBlinkTime) {
 const blinkPhase = (t - nextBlinkTime) / 0.16;
