@@ -311,7 +311,7 @@ function buildApiUrl(hostParts, path, paramsObj) {
 }
 
 function normalizePlain(str) {
-  let s = str.toLowerCase();
+let s = str.toLowerCase();
 if (s.normalize) {
 s = s.normalize('NFD');
 }
@@ -636,7 +636,7 @@ for (let i = 0; i < hosts.length; i++) {
 try {
 const searchUrl = buildApiUrl(hosts[i], 'v1/tracks/search', {
 query: query,
-app_name: 'GateboxMiku'
+app_name: 'CapsuleHolographiqueMiku'
 });
 const res = await getJsonXHR(searchUrl);
 const tracks = (res && Array.isArray(res.data)) ? res.data : [];
@@ -644,7 +644,7 @@ for (let j = 0; j < tracks.length; j++) {
 const tr = tracks[j];
 if (tr && tr.id && tr.is_streamable !== false) {
 const streamUrl = buildApiUrl(hosts[i], 'v1/tracks/' + tr.id + '/stream', {
-app_name: 'GateboxMiku'
+app_name: 'CapsuleHolographiqueMiku'
 });
 const artist = (tr.user && tr.user.name) ? tr.user.name : '';
 const label = artist ? (tr.title + ' - ' + artist) : tr.title;
